@@ -1,6 +1,6 @@
 # Deploying VoidPay to Cloudflare Workers (OpenNext)
 
-Status: pre-cutover. Production still runs on Vercel. Nothing here is deployed automatically.
+Status: post-cutover. Production (voidpay.xyz) runs on Cloudflare Workers. Nothing here is deployed automatically.
 
 ## Architecture
 
@@ -89,9 +89,9 @@ Workers Builds for Worker `voidpay-dev`:
 
 Do not replace it with a static redirect: dynamic `?og=` previews must keep working.
 
-## Preview smoke checklist (on the `workers.dev` URL, before cutover)
+## Smoke checklist (on `https://voidpay.xyz`)
 
-Target: `https://voidpay.<account>.workers.dev` (`preview_urls` is disabled).
+Target: `https://voidpay.xyz` (`workers_dev` and `preview_urls` are disabled).
 
 - [ ] `POST /api/rpc` valid request: 200. Over limit: 429 with `Retry-After`. Upstash unreachable: 503 (fail-closed).
 - [ ] Spoofed `X-Real-IP` varied ×101 requests from one client: 429 (limiter keys on `cf-connecting-ip`).
@@ -121,7 +121,7 @@ Target: `https://voidpay.<account>.workers.dev` (`preview_urls` is disabled).
    Deploy (`pnpm cf:deploy`) from CI, then remove the existing Vercel DNS record for `voidpay.xyz`
    if Cloudflare refuses to create the Custom Domain over it.
 3. Verify `curl -I https://voidpay.xyz/`, cert, and the smoke checklist again against the real domain.
-4. Post-cutover PR: set `"workers_dev": false` (remove the `TODO(cutover)` line) and decide on removing `vercel.json`.
+4. Post-cutover: `"workers_dev": false` is set (done); decide on removing `vercel.json`.
 
 ## Rollback
 
@@ -134,5 +134,4 @@ Target: `https://voidpay.<account>.workers.dev` (`preview_urls` is disabled).
 
 - `cf-connecting-ip` is trusted only when `DEPLOY_PLATFORM=cloudflare` (set in `wrangler.jsonc`);
   on Vercel it is ignored and the `x-real-ip` / last `x-forwarded-for` order applies.
-- The CSP (copied verbatim from the former `vercel.json`) still allows `https://vercel.live`; drop it
-  in a follow-up once Vercel is retired.
+- The CSP no longer allows `https://vercel.live` (dropped).
