@@ -55,6 +55,13 @@ jobs:
             esac
           }
 
+          classify_transfers() { # 400 on a fixed, valid body = server block model drifted
+            case "$1" in
+              400) echo estimator_drift ;;
+              *) classify "$1" ;;
+            esac
+          }
+
           record() { # $1 endpoint, $2 chain, $3 http, $4 class
             printf '| %s | %s | %s | %s |\n' "$1" "$2" "$3" "$4" >> "$table"
             echo "$1 chain=$2 http=$3 class=$4"
@@ -67,7 +74,6 @@ jobs:
               -d "$2" "$1" 2>/dev/null || true
           }
 
-          base_block=""
           for chain in 1 8453 42161 10 137; do
             code=$(post "$BASE_URL/api/rpc?chainId=$chain" \
               '{"jsonrpc":"2.0","id":1,"method":"eth_blockNumber","params":[]}')
@@ -77,20 +83,24 @@ jobs:
             if [ "$class" = ok ] && ! [[ "$block" =~ ^0x[0-9a-fA-F]{1,16}$ ]]; then
               class=provider_error
             fi
-            if [ "$chain" = 8453 ] && [ "$class" = ok ]; then base_block="$block"; fi
+            if [ "$class" = ok ]; then printf -v "head_$chain" '%s' "$block"; fi
             record /api/rpc "$chain" "$code" "$class"
           done
 
-          if [ -n "$base_block" ]; then
-            base_dec=$(( 16#${base_block#0x} ))
-            from=$(printf '0x%x' $(( base_dec > 100 ? base_dec - 100 : 1 )))
-            body=$(jq -cn --arg from "$from" \
-              '{chainId:8453,toAddress:"0x000000000000000000000000000000000000dEaD",fromBlock:$from,category:"external"}')
+          for chain in 1 8453 42161 10 137; do
+            head_var="head_$chain"
+            head_hex="${!head_var:-}"
+            if [ -z "$head_hex" ]; then
+              record /api/transfers "$chain" skipped no_head
+              continue
+            fi
+            head_dec=$(( 16#${head_hex#0x} ))
+            from=$(printf '0x%x' $(( head_dec > 100 ? head_dec - 100 : 1 )))
+            body=$(jq -cn --argjson chain "$chain" --arg from "$from" \
+              '{chainId:$chain,toAddress:"0x000000000000000000000000000000000000dEaD",fromBlock:$from,category:"external"}')
             code=$(post "$BASE_URL/api/transfers" "$body")
-            record /api/transfers 8453 "$code" "$(classify "$code")"
-          else
-            record /api/transfers 8453 skipped no_base_block
-          fi
+            record /api/transfers "$chain" "$code" "$(classify_transfers "$code")"
+          done
 
           code=$(curl -sS --max-time 20 -o "$RUNNER_TEMP/resp" -w '%{http_code}' "$BASE_URL/api/health" 2>/dev/null || true)
           class=$(classify "$code")

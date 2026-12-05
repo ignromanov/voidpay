@@ -100,7 +100,7 @@ function makeRequest(
 }
 
 // Use the same estimateCurrentBlock as the route — single source of truth.
-import { estimateCurrentBlock, getAvgBlockTimeMs } from '@/entities/network'
+import { estimateCurrentBlock, getAvgBlockTimeMs, getMaxBlockAge } from '@/entities/network'
 import { checkRateLimit } from '@/shared/lib/edge-guard'
 const estimatedEthCurrent = estimateCurrentBlock(1)!
 
@@ -338,6 +338,62 @@ describe('POST /api/transfers', () => {
       const ahead = estimatedEthCurrent + Math.floor(toleranceBlocks / 2)
       const response = await POST(makeRequest({ ...VALID_BODY, fromBlock: `0x${ahead.toString(16)}` }))
       expect(response.status).toBe(200)
+    })
+
+    describe('estimator calibration (#395)', () => {
+      // Independent real-chain measurements taken 2026-12-05 (anchor block, unix seconds, real ms/block).
+      const REAL_CHAINS = [
+        { chainId: 1, block: 26_562_194, unixSec: 1_796_452_307, blockTimeMs: 12_036 },
+        { chainId: 8453, block: 66_309_702, unixSec: 1_796_452_316, blockTimeMs: 200 },
+        { chainId: 10, block: 160_426_773, unixSec: 1_796_452_323, blockTimeMs: 2_000 },
+        { chainId: 137, block: 98_497_892, unixSec: 1_796_452_328, blockTimeMs: 1_500 },
+        { chainId: 42161, block: 530_359_548, unixSec: 1_796_452_335, blockTimeMs: 285 },
+      ]
+      const SIX_HOURS_MS = 6 * 3_600_000
+
+      afterEach(() => {
+        vi.useRealTimers()
+      })
+
+      it.each(REAL_CHAINS)(
+        'accepts fromBlock = real head - 100 six hours after calibration (chain $chainId)',
+        async ({ chainId, block, unixSec, blockTimeMs }) => {
+          vi.useFakeTimers({ toFake: ['Date'] })
+          vi.setSystemTime(unixSec * 1000 + SIX_HOURS_MS)
+          const realHead = block + Math.floor(SIX_HOURS_MS / blockTimeMs)
+          mockAlchemySuccess()
+          const response = await POST(
+            makeRequest({ ...VALID_BODY, chainId, fromBlock: `0x${(realHead - 100).toString(16)}` }),
+          )
+          expect(response.status).toBe(200)
+        },
+      )
+
+      it.each(REAL_CHAINS)(
+        'accepts fromBlock = estimateCurrentBlock - 100 at a fixed time (chain $chainId)',
+        async ({ chainId, unixSec }) => {
+          vi.useFakeTimers({ toFake: ['Date'] })
+          vi.setSystemTime(unixSec * 1000 + SIX_HOURS_MS)
+          mockAlchemySuccess()
+          const fromBlock = `0x${(estimateCurrentBlock(chainId)! - 100).toString(16)}`
+          const response = await POST(makeRequest({ ...VALID_BODY, chainId, fromBlock }))
+          expect(response.status).toBe(200)
+        },
+      )
+
+      it.each(REAL_CHAINS)(
+        'still rejects fromBlock older than the DoS cap (chain $chainId)',
+        async ({ chainId, unixSec }) => {
+          vi.useFakeTimers({ toFake: ['Date'] })
+          vi.setSystemTime(unixSec * 1000 + SIX_HOURS_MS)
+          const tooOld = estimateCurrentBlock(chainId)! - getMaxBlockAge(chainId) - 1_000
+          const response = await POST(
+            makeRequest({ ...VALID_BODY, chainId, fromBlock: `0x${tooOld.toString(16)}` }),
+          )
+          expect(response.status).toBe(400)
+          expect(mockFetch).not.toHaveBeenCalled()
+        },
+      )
     })
 
     it('rejects when the chain has no estimate anchor', async () => {

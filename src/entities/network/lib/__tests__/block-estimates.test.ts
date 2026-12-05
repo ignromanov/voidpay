@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import {
   getMaxBlockAge,
   getAvgBlockTimeMs,
@@ -7,13 +7,22 @@ import {
   estimateBlockFromTimestamp,
 } from '../block-estimates'
 
+const MAINNET_CHAIN_IDS = [1, 8453, 10, 137, 42161]
+const THIRTY_DAYS_MS = 30 * 86_400 * 1000
+
 describe('block-estimates', () => {
   describe('getMaxBlockAge', () => {
     it('returns chain-specific ~30 day DoS caps', () => {
-      expect(getMaxBlockAge(1)).toBe(216_000)
-      expect(getMaxBlockAge(42161)).toBe(10_368_000)
+      expect(getMaxBlockAge(1)).toBe(215_000)
+      expect(getMaxBlockAge(8453)).toBe(12_960_000)
       expect(getMaxBlockAge(10)).toBe(1_296_000)
-      expect(getMaxBlockAge(137)).toBe(1_296_000)
+      expect(getMaxBlockAge(137)).toBe(1_728_000)
+      expect(getMaxBlockAge(42161)).toBe(8_940_000)
+    })
+
+    it.each(MAINNET_CHAIN_IDS)('keeps maxBlockAge x avgBlockTime within 5%% of 30 days (chain %i)', (chainId) => {
+      const spanMs = getMaxBlockAge(chainId) * getAvgBlockTimeMs(chainId)
+      expect(Math.abs(spanMs - THIRTY_DAYS_MS) / THIRTY_DAYS_MS).toBeLessThanOrEqual(0.05)
     })
 
     it('throws for unknown chainId', () => {
@@ -23,10 +32,11 @@ describe('block-estimates', () => {
 
   describe('getAvgBlockTimeMs', () => {
     it('returns correct average block time', () => {
-      expect(getAvgBlockTimeMs(1)).toBe(12_000)
-      expect(getAvgBlockTimeMs(42161)).toBe(250)
+      expect(getAvgBlockTimeMs(1)).toBe(12_036)
+      expect(getAvgBlockTimeMs(8453)).toBe(200)
       expect(getAvgBlockTimeMs(10)).toBe(2_000)
-      expect(getAvgBlockTimeMs(137)).toBe(2_000)
+      expect(getAvgBlockTimeMs(137)).toBe(1_500)
+      expect(getAvgBlockTimeMs(42161)).toBe(290)
     })
 
     it('throws for unknown chainId', () => {
@@ -43,6 +53,23 @@ describe('block-estimates', () => {
 
     it('returns null for unsupported chain', () => {
       expect(estimateCurrentBlock(999)).toBeNull()
+    })
+
+    // Anchors measured via eth_getBlockByNumber on 2026-12-05 (unix seconds).
+    it.each([
+      [1, 26_562_194, 1_796_452_307],
+      [8453, 66_309_702, 1_796_452_316],
+      [10, 160_426_773, 1_796_452_323],
+      [137, 98_497_892, 1_796_452_328],
+      [42161, 530_359_548, 1_796_452_335],
+    ])('returns the anchor block at the anchor timestamp (chain %i)', (chainId, block, unixSec) => {
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(unixSec * 1000)
+      try {
+        expect(estimateCurrentBlock(chainId)).toBe(block)
+      } finally {
+        vi.useRealTimers()
+      }
     })
   })
 
@@ -70,9 +97,9 @@ describe('block-estimates', () => {
       const createdAt = Math.floor((now - 3_600_000) / 1000) // 1 hour ago (unix seconds)
       const currentBlock = 20_000_000n
 
-      // For ETH (12s blocks): 3600s / 12s = 300 blocks ago
+      // For ETH (12.036s blocks): floor(3600s / 12.036s) = 299 blocks ago
       const result = estimateBlockFromTimestamp(createdAt, 1, currentBlock)
-      expect(result).toBe(currentBlock - 300n)
+      expect(result).toBe(currentBlock - 299n)
     })
 
     it('never returns negative block number', () => {
