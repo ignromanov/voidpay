@@ -1,12 +1,8 @@
 import { fileURLToPath } from 'node:url'
-import { dirname, resolve } from 'node:path'
+import { dirname } from 'node:path'
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = dirname(__filename)
-
-// Detect if running in worktree and use parent directory as root
-const isWorktree = __dirname.includes('/worktrees/')
-const projectRoot = isWorktree ? resolve(__dirname, '../..') : __dirname
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
@@ -113,8 +109,9 @@ const nextConfig = {
 
   // Turbopack configuration
   turbopack: {
-    // Set workspace root to project root (supports worktrees with symlinked node_modules)
-    root: projectRoot,
+    // Workspace root = this project dir. Worktrees install their own node_modules, and Next aligns the
+    // output file tracing root with this value, so it must not point above the checkout.
+    root: __dirname,
   },
 
   // Webpack fallback for production builds (still uses webpack)

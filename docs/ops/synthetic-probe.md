@@ -4,12 +4,13 @@
 
 ## Checks
 - `/api/rpc`: `eth_blockNumber` on chains 1, 8453, 42161, 10, 137. Expects 200 and a hex `result`.
-- `/api/transfers`: Base, fixed public address, `fromBlock` = Base head - 100. Expects 200.
+- `/api/transfers`: chains 1, 8453, 42161, 10, 137, fixed public address, `fromBlock` = that chain's head (from the `eth_blockNumber` check above) - 100. Expects 200. A chain whose RPC check failed is recorded as `skipped no_head`.
 - `/api/health`: GET. Expects 200 and `checks.rateLimiter.reachable == true`.
 
 ## Alert classes
 - `limiter_unavailable`: 503, or health reports the limiter unreachable (Upstash down/archived).
 - `provider_error`: 502 or other 5xx, or a missing `result`.
+- `estimator_drift`: 400 on `/api/transfers` only. The probe body is fixed and valid, so the server's block model (`src/entities/network/lib/block-estimates.ts`) is behind or ahead of the real chain. Recalibrate the reference anchors and `AVG_BLOCK_TIME_MS` there. This check covers only the "estimate behind real head" direction; the "estimate ahead of real head" direction (client fromBlock past the head) is tracked by the structural follow-up issue.
 - `rate_limited`: 429 on the probe (bucket exhaustion or broken limiter config).
 - `blocked`: 403/415 (probe misconfiguration: Origin or Content-Type).
 - `unreachable` / `unexpected`: no response / any other status.
