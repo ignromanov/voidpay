@@ -2,16 +2,25 @@ import type { BrotliWasmType } from 'brotli-wasm'
 import { writeVarInt, readVarInt } from './varint'
 import { COMPRESSED_FLAG, MAX_INFLATE_SIZE, MAX_PAYLOAD_SIZE } from './types'
 
-let brotli: BrotliWasmType | null = null
+let brotliReady: Promise<BrotliWasmType> | null = null
 
+function loadBrotli(): Promise<BrotliWasmType> {
+  return import('brotli-wasm').then((m) => m.default)
+}
+
+// Lazy init: nothing runs at import time (Workers/SSR bundles must not fetch the
+// WASM or hold a promise across requests). The promise is cached only in the
+// browser; a failed init is dropped so the next call retries. Server-side callers
+// (build scripts) get a fresh load per call and never share a promise.
 async function getBrotli(): Promise<BrotliWasmType> {
-  if (!brotli) {
-    const mod = await import('brotli-wasm')
-    const instance = await mod.default
-    // Only cache after both import and init succeed — failed init retries on next call
-    brotli = instance
+  if (typeof window === 'undefined') return loadBrotli()
+  if (!brotliReady) {
+    brotliReady = loadBrotli().catch((err: unknown) => {
+      brotliReady = null
+      throw err
+    })
   }
-  return brotli
+  return brotliReady
 }
 
 export interface CompressedField {
@@ -86,6 +95,10 @@ export async function groupedInflate(
     fields.push({ typeId, value })
   }
 
+  if (offset !== inflated.length) {
+    throw new Error(`Trailing bytes in compressed block: ${inflated.length - offset} unconsumed`)
+  }
+
   return fields
 }
 
@@ -123,7 +136,12 @@ export async function decompressPayload(bytes: Uint8Array): Promise<Uint8Array> 
   if (bytes.length < 3) return bytes
 
   const versionByte = bytes[1]!
-  if (!(versionByte & COMPRESSED_FLAG)) return bytes // not compressed
+  if (!(versionByte & COMPRESSED_FLAG)) {
+    if (bytes.length > MAX_INFLATE_SIZE) {
+      throw new Error(`Uncompressed payload ${bytes.length} exceeds max ${MAX_INFLATE_SIZE}`)
+    }
+    return bytes
+  }
 
   const compressedBody = bytes.slice(2)
 

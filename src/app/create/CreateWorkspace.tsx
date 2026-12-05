@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState, useCallback, useRef } from 'react'
-import { useRouter, useSearchParams } from 'next/navigation'
+import { useSearchParams } from 'next/navigation'
 import {
   Edit3Icon,
   EyeIcon,
@@ -20,7 +20,7 @@ import { useCreatorStore } from '@/entities/creator'
 import type { DraftSyncStatus } from '@/entities/creator'
 import { useHashFragment } from '@/shared/lib/hooks'
 import { nowUnix, daysFromNowUnix } from '@/shared/lib/date-time'
-import { urlToRoute } from '@/shared/lib/navigation'
+import { navigateToHashUrl } from '@/shared/lib/navigation'
 import { toast } from '@/shared/lib/toast'
 import { cn } from '@/shared/lib/utils'
 import { Button } from '@/shared/ui/button'
@@ -67,7 +67,6 @@ export function CreateWorkspace() {
   const [mobileTab, setMobileTab] = useState<'editor' | 'preview'>('editor')
   const [isPreviewOpen, setIsPreviewOpen] = useState(false)
 
-  const router = useRouter()
   const [isGenerating, setIsGenerating] = useState(false)
 
   const activeDraft = useCreatorStore((s) => s.activeDraft)
@@ -76,9 +75,13 @@ export function CreateWorkspace() {
   const replaceDraft = useCreatorStore((s) => s.replaceDraft)
   const draftSyncStatus = useCreatorStore((s) => s.draftSyncStatus)
 
+  // Relies on CreateWorkspace being client-only (ssr:false via lazy-web3-provider):
+  // useHashFragment is then already the real hash on first render. If /create ever
+  // renders on the server, the hydration snapshot '' would make `!hash` true and
+  // re-trigger createNewDraft() before the real hash is read.
   useEffect(() => {
-    if (!activeDraft) createNewDraft()
-  }, [activeDraft, createNewDraft])
+    if (!activeDraft && !hash) createNewDraft()
+  }, [activeDraft, hash, createNewDraft])
 
   useEffect(() => {
     if (!hash) return
@@ -108,10 +111,13 @@ export function CreateWorkspace() {
       } else {
         // Do NOT clear store on error (per spec edge case)
         toast.error(result.error.message)
+        if (!useCreatorStore.getState().activeDraft) {
+          createNewDraft()
+        }
       }
     })()
     return () => { cancelled = true }
-  }, [hash, replaceDraft, isTemplateLoad])
+  }, [hash, replaceDraft, createNewDraft, isTemplateLoad])
 
   const invoiceData = activeDraft?.data
 
@@ -182,6 +188,7 @@ export function CreateWorkspace() {
         toast.error('Cannot generate link', {
           description: firstError?.message ?? 'Please fill in all required fields',
         })
+        setIsGenerating(false)
         return
       }
 
@@ -220,7 +227,7 @@ export function CreateWorkspace() {
       const invoiceUrl = new URL(url, window.location.origin)
       invoiceUrl.pathname = invoiceUrl.pathname.replace('/pay', '/invoice')
       invoiceUrl.searchParams.set('share', '1')
-      router.replace(urlToRoute(invoiceUrl))
+      navigateToHashUrl(invoiceUrl, { replace: true })
       return
     } catch (error) {
       if (error instanceof UrlSizeError) {
@@ -235,7 +242,7 @@ export function CreateWorkspace() {
       }
       setIsGenerating(false)
     }
-  }, [isGenerating, router])
+  }, [isGenerating])
 
   return (
     <>
