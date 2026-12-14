@@ -218,8 +218,8 @@ importers:
         specifier: ^17.6.3
         version: 17.6.3
       lucide-static:
-        specifier: ^1.88.0
-        version: 1.88.0
+        specifier: ^1.90.0
+        version: 1.90.0
       postcss:
         specifier: ^8.5.34
         version: 8.5.34
@@ -5772,8 +5772,8 @@ packages:
     resolution: {integrity: sha512-Jo6dJ04CmSjuznwJSS3pUeWmd/H0ffTlkXXgwZi+eq1UCmqQwCh+eLsYOYCwY991i2Fah4h1BEMCx4qThGbsiA==}
     engines: {node: '>=10'}
 
-  lucide-static@1.88.0:
-    resolution: {integrity: sha512-/E43zb8yw9O9PKXZQjH9lxf/5Bqq5FhRgVx23y+b+WlHhLsMxjUMo6N59L6A18DVjBx31GRGek303JI4Ia+/2A==}
+  lucide-static@1.90.0:
+    resolution: {integrity: sha512-GTh4j6E/Cz8FQzR20fUh7kQ6IwZ2rGE9hxCYdFhgxUdxSyeOoPqLrcQWNeFqNLUpYXulNhtuWZn3U365bho1ig==}
 
   lz-string@1.5.0:
     resolution: {integrity: sha512-h5bgJWpxJNswbU7qCrV0tIKQCaS3blPDrqKWx+QxzuzL1zGUzij9XCWLrSLsJPu5t+eWA/ycetzYAO5IOMcWAQ==}
@@ -14568,7 +14568,7 @@ snapshots:
     dependencies:
       yallist: 4.0.0
 
-  lucide-static@1.88.0: {}
+  lucide-static@1.90.0: {}
 
   lz-string@1.5.0: {}
 
