@@ -4,6 +4,15 @@ import { dirname } from 'node:path'
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = dirname(__filename)
 
+// NEXT_PUBLIC_* is inlined at build time, so a Worker runtime secret never reaches the browser.
+// WORKERS_CI is set only by Cloudflare Workers Builds: local and GitHub CI builds may omit the ID.
+if (process.env.WORKERS_CI && !process.env.NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID) {
+  throw new Error(
+    'NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID is missing. Add it as a build variable in Workers Builds ' +
+      '(Worker -> Settings -> Build); a runtime secret is not enough. See docs/deploy-cloudflare.md.'
+  )
+}
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   async rewrites() {
