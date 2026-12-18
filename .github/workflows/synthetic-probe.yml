@@ -4,16 +4,15 @@ name: Synthetic Probe
 # Acts as an ordinary anonymous client: no secrets, no bypass headers, no allowlist.
 # Issue: #363. See docs/ops/synthetic-probe.md.
 #
-# Dead-man's switch: GitHub auto-disables scheduled workflows in a public repo after
-# 60 days without repo activity, and cron runs can be delayed or dropped. A silently
-# dead probe is the same failure class as the archived Upstash DB. The optional
-# heartbeat step pings an external service (e.g. healthchecks.io) only after a fully
-# healthy run, so the external service alerts when pings stop for any reason.
+# Started every 3 h by an external cron job through workflow_dispatch. There is no
+# `schedule` trigger: GitHub dropped about three runs in four.
+#
+# Dead-man's switch: a silently dead probe is the same failure class as the archived
+# Upstash DB. The optional heartbeat step pings an external service (e.g.
+# healthchecks.io) only after a fully healthy run, so the external service alerts
+# when pings stop for any reason, the external timer included.
 
 on:
-  schedule:
-    # Every 3 h at :17 — low traffic and a limited request budget; offset from :00 because GitHub cron at the top of the hour is the most delayed/dropped.
-    - cron: '17 */3 * * *'
   workflow_dispatch:
 
 concurrency:

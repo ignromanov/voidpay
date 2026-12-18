@@ -1,6 +1,6 @@
 # Synthetic probe
 
-`.github/workflows/synthetic-probe.yml` runs every 3 hours (at :17 past 00, 03, …, 21 UTC) and on `workflow_dispatch`, against https://voidpay.xyz (#363).
+`.github/workflows/synthetic-probe.yml` runs on `workflow_dispatch` against https://voidpay.xyz (#363). An external cron job starts it every 3 hours: GitHub's own schedule ran 44 of about 173 runs between 2026-11-27 and 2026-12-18, with gaps of up to 26 hours.
 
 ## Checks
 - `/api/rpc`: `eth_blockNumber` on chains 1, 8453, 42161, 10, 137. Expects 200 and a hex `result`.
@@ -20,8 +20,8 @@ Any non-ok result fails the job (GitHub failure notification) and opens or comme
 Response bodies are never logged (public repo).
 
 ## Dead-man's switch
-GitHub disables scheduled workflows in public repos after 60 days of inactivity, so the probe can die silently.
-Create a healthchecks.io check (period 3 h, grace 3 h; GitHub cron runs are sometimes delayed or dropped, so this grace tolerates one missed run and alerts after two consecutive misses), then set the repo secret
+The external timer can stop (an expired token, a dead host), so the probe can die silently.
+Create a healthchecks.io check (period 3 h, grace 1 h: the timer is punctual, so one missed run alerts), then set the repo secret
 `PROBE_HEARTBEAT_URL` to its ping URL. The step is a no-op until the secret exists and only pings after a fully healthy run.
 
 ## Privileges
