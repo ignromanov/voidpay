@@ -119,7 +119,7 @@
     "qrcode.react": "^4.2.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-hook-form": "^7.92.0",
+    "react-hook-form": "^7.93.0",
     "sonner": "^2.0.8",
     "tailwind-merge": "^3.7.3",
     "use-debounce": "^10.1.1",
