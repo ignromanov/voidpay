@@ -30,7 +30,7 @@ jobs:
     env:
       BASE_URL: https://voidpay.xyz
       # chainId:ms per block. Must equal getAvgBlockTimeMs (guarded by probe-block-rates.test.ts).
-      CODED_BLOCK_MS: '1:12036 8453:200 42161:290 10:2000 137:1500'
+      CODED_BLOCK_MS: '1:12036 8453:200 42161:250 10:2000 137:1500'
       GH_REPO: ${{ github.repository }}
       ISSUE_TITLE: '[probe] Payment path unhealthy'
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}

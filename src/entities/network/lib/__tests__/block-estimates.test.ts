@@ -11,7 +11,17 @@ describe('block-estimates', () => {
       expect(getAvgBlockTimeMs(8453)).toBe(200)
       expect(getAvgBlockTimeMs(10)).toBe(2_000)
       expect(getAvgBlockTimeMs(137)).toBe(1_500)
-      expect(getAvgBlockTimeMs(42161)).toBe(290)
+      expect(getAvgBlockTimeMs(42161)).toBe(250)
+    })
+
+    it.each([
+      [421614, 250],
+      [84532, 200],
+      [80002, 1_000],
+      [11155111, 13_000],
+      [11155420, 2_000],
+    ])('testnet %i is %i ms', (chainId, ms) => {
+      expect(getAvgBlockTimeMs(chainId)).toBe(ms)
     })
 
     it('throws for unknown chainId', () => {
