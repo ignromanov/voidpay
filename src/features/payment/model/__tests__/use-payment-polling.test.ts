@@ -40,7 +40,7 @@ const { mockSetTxHash, mockSetError } = vi.hoisted(() => ({
   mockSetError: vi.fn(),
 }))
 
-vi.mock('@/entities/invoice', () => {
+vi.mock('@/entities/invoice', async () => {
   const store = {
     setTxHash: mockSetTxHash,
     setError: mockSetError,
@@ -54,7 +54,10 @@ vi.mock('@/entities/invoice', () => {
     hasHydrated: () => true,
     onFinishHydration: vi.fn(),
   }
-  return { useTrackedInvoiceStore: hook }
+  return {
+    ...(await vi.importActual('@/entities/invoice/lib/tx-link')),
+    useTrackedInvoiceStore: hook,
+  }
 })
 
 // ---------------------------------------------------------------------------
@@ -72,7 +75,7 @@ const BASE_PARAMS = {
   chainId: 1,
   category: 'external' as const,
   exactTotal: 1_000_000_000_000_000_000n,
-  fromBlock: '0x1',
+  issuedAt: Math.floor(Date.now() / 1000),
 }
 
 const ERC20_PARAMS = {
@@ -165,12 +168,40 @@ describe('usePaymentPolling', () => {
       toAddress: BASE_PARAMS.toAddress,
       chainId: BASE_PARAMS.chainId,
       category: BASE_PARAMS.category,
-      fromBlock: BASE_PARAMS.fromBlock,
+      lookbackDays: 3,
     })
 
     // Advance time well past any interval — should NOT fire again
     await vi.advanceTimersByTimeAsync(AGGRESSIVE_INTERVAL_MS * 3)
     expect(mockFetch).toHaveBeenCalledTimes(1)
+  })
+
+  // -------------------------------------------------------------------------
+  // lookbackDays (#397): coarse age only, computed at fetch time
+  // -------------------------------------------------------------------------
+  it('sends 30 for a 45-day-old invoice and neither fromBlock nor issuedAt', async () => {
+    const issuedAt = Math.floor(Date.now() / 1000) - 45 * 86_400
+    renderHook(() => usePaymentPolling({ ...BASE_PARAMS, issuedAt }))
+
+    await waitFor(() => expect(mockFetch).toHaveBeenCalledTimes(1))
+    const body = JSON.parse(mockFetch.mock.calls[0][1].body as string)
+    expect(body.lookbackDays).toBe(30)
+    expect(body).not.toHaveProperty('fromBlock')
+    expect(body).not.toHaveProperty('issuedAt')
+  })
+
+  it('recomputes lookbackDays between fetches', async () => {
+    const { result } = renderHook(() => usePaymentPolling(BASE_PARAMS))
+    await waitFor(() => expect(result.current.isLoading).toBe(false))
+
+    vi.setSystemTime(Date.now() + 5 * 86_400_000)
+    act(() => {
+      result.current.startManualCheck()
+    })
+    await waitFor(() => expect(result.current.isLoading).toBe(false))
+
+    const days = mockFetch.mock.calls.map((c) => JSON.parse(c[1].body as string).lookbackDays)
+    expect(days).toEqual([3, 6])
   })
 
   // -------------------------------------------------------------------------

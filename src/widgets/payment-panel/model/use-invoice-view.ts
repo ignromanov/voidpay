@@ -22,8 +22,13 @@ import { parseInvoiceHash, mapParseErrorToDecodeType } from '@/features/invoice-
 import { track, AnalyticsEvent, getReferrerDomain } from '@/features/analytics'
 import { usePaymentPolling } from '@/features/payment'
 import type { UsePaymentPollingResult } from '@/features/payment'
-import { useTrackedInvoiceStore, computeInvoiceStatus, computeAmounts } from '@/entities/invoice'
-import { estimateFromBlockHex, getNetworkName } from '@/entities/network'
+import {
+  useTrackedInvoiceStore,
+  computeInvoiceStatus,
+  computeAmounts,
+  isTxLinkedToOtherInvoice,
+} from '@/entities/invoice'
+import { getNetworkName } from '@/entities/network'
 import { nowISO } from '@/shared/lib/date-time'
 import { toast } from '@/shared/lib/toast'
 import type { InvoiceStatus, InvoiceSource } from '@/entities/invoice'
@@ -95,10 +100,6 @@ export function useInvoiceView({ source }: UseInvoiceViewOptions): InvoiceViewSt
   // Discovery polling
   const networkId = invoice?.networkId ?? 1
   const category: 'external' | 'erc20' = invoice?.tokenAddress ? 'erc20' : 'external'
-  const fromBlock = useMemo(
-    () => invoice ? estimateFromBlockHex(networkId, invoice.issuedAt) : '0x1',
-    [networkId, invoice],
-  )
   const polling = usePaymentPolling({
     enabled: !!invoice,
     contentHash,
@@ -107,7 +108,7 @@ export function useInvoiceView({ source }: UseInvoiceViewOptions): InvoiceViewSt
     ...(invoice?.tokenAddress ? { contractAddress: invoice.tokenAddress } : {}),
     category,
     exactTotal: safeBigInt(amounts.exactTotal),
-    fromBlock,
+    issuedAt: invoice?.issuedAt ?? 0,
   })
 
   // Syncing indicator: shows during auto-check with 600ms minimum display
@@ -202,16 +203,13 @@ export function useInvoiceView({ source }: UseInvoiceViewOptions): InvoiceViewSt
     const store = useTrackedInvoiceStore.getState()
 
     const current = store.invoices.find((inv) => inv.contentHash === contentHash)
-    if (current?.txHash === hash) {
+    if (current?.txHash?.toLowerCase() === hash.toLowerCase()) {
       toast.info('This transaction is already linked to this invoice')
       return
     }
 
     // W3-006: reject if already linked to a different invoice
-    const alreadyLinked = store.invoices.some(
-      (inv) => inv.txHash === hash && inv.contentHash !== contentHash,
-    )
-    if (alreadyLinked) {
+    if (isTxLinkedToOtherInvoice(store.invoices, hash, contentHash)) {
       toast.error('This transaction is already linked to another invoice')
       return
     }

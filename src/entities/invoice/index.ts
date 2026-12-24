@@ -42,6 +42,9 @@ export { ETH_ADDRESS_REGEX, NUMERIC_STRING_REGEX } from './lib/constants'
 export { computeInvoiceStatus } from './lib/compute-status'
 export type { InvoiceStatus, InvoiceStatusInput } from './lib/compute-status'
 
+// One transaction per invoice (W3-006)
+export { isTxLinkedToOtherInvoice } from './lib/tx-link'
+
 // Invoice view store (from model layer)
 export { useTrackedInvoiceStore } from './model/rich-invoice-store'
 export type { TrackedInvoice, InvoiceSource } from './model/rich-invoice-store'

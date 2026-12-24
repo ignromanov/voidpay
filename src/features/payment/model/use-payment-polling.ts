@@ -33,7 +33,8 @@ export interface UsePaymentPollingParams {
   contractAddress?: string
   category: 'external' | 'erc20'
   exactTotal: bigint
-  fromBlock: string
+  /** Unix seconds; only a coarse age derived from it is sent to the server */
+  issuedAt: number
 }
 
 export interface UsePaymentPollingResult {
@@ -53,7 +54,7 @@ export interface UsePaymentPollingResult {
 // ---------------------------------------------------------------------------
 
 export function usePaymentPolling(params: UsePaymentPollingParams): UsePaymentPollingResult {
-  const { enabled = true, contentHash, toAddress, chainId, contractAddress, category, exactTotal, fromBlock } = params
+  const { enabled = true, contentHash, toAddress, chainId, contractAddress, category, exactTotal, issuedAt } = params
 
   const [state, dispatch] = useReducer(reducer, INITIAL_STATE)
 
@@ -98,12 +99,12 @@ export function usePaymentPolling(params: UsePaymentPollingParams): UsePaymentPo
   // ---- doFetch (memoised factory) ----
   const doFetch = useMemo(
     () => createDoFetch(
-      { toAddress, chainId, category, fromBlock, ...(contractAddress ? { contractAddress } : {}), exactTotal },
+      { contentHash, toAddress, chainId, category, issuedAt, ...(contractAddress ? { contractAddress } : {}), exactTotal },
       { abortRef, consec429Ref },
       dispatch,
       flushStop,
     ),
-    [toAddress, chainId, category, fromBlock, contractAddress, exactTotal, flushStop],
+    [contentHash, toAddress, chainId, category, issuedAt, contractAddress, exactTotal, flushStop],
   )
 
   // ---- Loop assignments (updated every render via .current) ----
