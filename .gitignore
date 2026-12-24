@@ -1,5 +1,7 @@
 # AI Artifacts (private repo in .ai/)
 .ai
+# Conclave instance data (symlink to a private repo, so no trailing slash)
+.conclave
 .specify
 .serena
 .claude
