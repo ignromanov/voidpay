@@ -4,13 +4,14 @@
 
 ## Checks
 - `/api/rpc`: `eth_blockNumber` on chains 1, 8453, 42161, 10, 137. Expects 200 and a hex `result`.
-- `/api/transfers`: chains 1, 8453, 42161, 10, 137, fixed public address, `fromBlock` = that chain's head (from the `eth_blockNumber` check above) - 100. Expects 200. A chain whose RPC check failed is recorded as `skipped no_head`.
+- Block rate: chains 1, 8453, 42161, 10, 137. Reads the header at the head and one about 6 hours earlier with `eth_getBlockByNumber` via `/api/rpc`, and compares the measured block time with the coded one (`CODED_BLOCK_MS` in the workflow, kept equal to `getAvgBlockTimeMs` by a test).
+- `/api/transfers`: chains 1, 8453, 42161, 10, 137, fixed public address, `lookbackDays: 3`. Expects 200. The body also carries `fromBlock` = head - 100 for a deployment that predates `lookbackDays`; drop it once that release is in production. A chain whose RPC check failed is recorded as `skipped no_head`.
 - `/api/health`: GET. Expects 200 and `checks.rateLimiter.reachable == true`.
 
 ## Alert classes
 - `limiter_unavailable`: 503, or health reports the limiter unreachable (Upstash down/archived).
 - `provider_error`: 502 or other 5xx, or a missing `result`.
-- `estimator_drift`: 400 on `/api/transfers` only. The probe body is fixed and valid, so the server's block model (`src/entities/network/lib/block-estimates.ts`) is behind or ahead of the real chain. Recalibrate the reference anchors and `AVG_BLOCK_TIME_MS` there. This check covers only the "estimate behind real head" direction; the "estimate ahead of real head" direction (client fromBlock past the head) is tracked by the structural follow-up issue.
+- `block_rate_drift`: a chain produces blocks more than 10% faster than coded, so the `/api/transfers` window (`lookbackDays` x coded rate x 1.1) no longer covers the requested days. Update `AVG_BLOCK_TIME_MS` in `src/entities/network/lib/block-estimates.ts` and `CODED_BLOCK_MS` in the workflow. `scripts/measure-block-times.ts` gives the current figures.
 - `rate_limited`: 429 on the probe (bucket exhaustion or broken limiter config).
 - `blocked`: 403/415 (probe misconfiguration: Origin or Content-Type).
 - `unreachable` / `unexpected`: no response / any other status.
