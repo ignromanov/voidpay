@@ -15,4 +15,13 @@ describe('synthetic probe block rates', () => {
       expect(ms).toBe(getAvgBlockTimeMs(chainId!))
     }
   })
+
+  // elapsed * 100000 must stay inside signed 64-bit shell arithmetic
+  it('accepts timestamps of at most 10 hex digits', () => {
+    const source = /is_ts\(\) \{ \[\[ "\$1" =~ (\S+) \]\]; \}/.exec(workflow)?.[1]
+    expect(source).toBeDefined()
+    const pattern = new RegExp(source!)
+    expect(pattern.test(`0x${'f'.repeat(10)}`)).toBe(true)
+    expect(pattern.test(`0x${'f'.repeat(11)}`)).toBe(false)
+  })
 })

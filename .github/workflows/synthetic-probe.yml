@@ -79,6 +79,7 @@ jobs:
 
           # response-derived values: full-string match (no per-line semantics) before any arithmetic
           is_hex() { [[ "$1" =~ ^0x[0-9a-fA-F]{1,12}$ ]]; }
+          is_ts() { [[ "$1" =~ ^0x[0-9a-fA-F]{1,10}$ ]]; }
 
           get_header() { # $1 chain, $2 "latest" or hex number; sets code, class, num, ts
             local req
@@ -87,7 +88,7 @@ jobs:
             class=$(classify "$code")
             num=$(jq -r '.result.number // empty' "$RUNNER_TEMP/resp" 2>/dev/null || true)
             ts=$(jq -r '.result.timestamp // empty' "$RUNNER_TEMP/resp" 2>/dev/null || true)
-            if [ "$class" = ok ] && ! { is_hex "$num" && is_hex "$ts"; }; then class=provider_error; fi
+            if [ "$class" = ok ] && ! { is_hex "$num" && is_ts "$ts"; }; then class=provider_error; fi
           }
 
           # The server sizes its search window from the coded block time with a 1.1 margin,
