@@ -14,7 +14,7 @@ import { ALCHEMY_NETWORK_SLUG } from '@/entities/network'
 import { checkRateLimit, limitResponse, passesOriginGate } from '@/shared/lib/edge-guard'
 import { fetchHead, fetchTransfers } from './alchemy'
 import { isJsonContentType, json, parseTransfersRequest } from './validate'
-import { resolveFromBlock } from './window'
+import { isPlausibleHead, resolveFromBlock } from './window'
 
 export const runtime = 'nodejs'
 
@@ -58,7 +58,9 @@ export async function POST(request: Request): Promise<Response> {
 
   // The window is anchored to the real head: no modelled fallback (fail closed)
   const head = await fetchHead(url)
-  if (head === null) return json({ error: 'Service temporarily unavailable' }, 503)
+  if (head === null || !isPlausibleHead(chainId, head)) {
+    return json({ error: 'Service temporarily unavailable' }, 503)
+  }
 
   return fetchTransfers(url, parsed.value, resolveFromBlock(chainId, head, window))
 }

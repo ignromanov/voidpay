@@ -44,7 +44,7 @@ function makeAlchemyTransfer(overrides: Record<string, unknown> = {}): Record<st
       decimal: '0x12',
     },
     category: 'external',
-    blockTimestamp: '2026-01-01T00:00:00Z',
+    metadata: { blockTimestamp: '2026-01-01T00:00:00Z' },
     // Lossy / privacy fields that MUST be stripped
     value: 1.0,
     from: '0xSenderAddress',
@@ -299,11 +299,31 @@ describe('POST /api/transfers', () => {
       expect(sentParams().fromBlock).toBe(`0x${(HEAD - expectedWindow(1, 3)).toString(16)}`)
     })
 
-    it('never goes below block 1', async () => {
-      mockHead('0x10')
+    it('503 and no transfers call when head is not above the 30-day window', async () => {
+      mockHead(`0x${expectedWindow(1, 30).toString(16)}`)
+      const response = await POST(makeRequest(VALID_BODY))
+      expect(response.status).toBe(503)
+      expect(mockFetch).toHaveBeenCalledTimes(1)
+    })
+
+    it('accepts a head just above the 30-day window', async () => {
+      mockHead(`0x${(expectedWindow(1, 30) + 1).toString(16)}`)
       mockFetch.mockResolvedValueOnce({ ok: true, json: async () => ({ result: { transfers: [] } }) })
-      await POST(makeRequest(VALID_BODY))
-      expect(sentParams().fromBlock).toBe('0x1')
+      const response = await POST(makeRequest(VALID_BODY))
+      expect(response.status).toBe(200)
+    })
+
+    it('rejects an invalid lookbackDays even with a valid fromBlock', async () => {
+      const response = await POST(makeRequest({ ...VALID_BODY, lookbackDays: 31, fromBlock: '0x100' }))
+      expect(response.status).toBe(400)
+      expect(mockFetch).not.toHaveBeenCalled()
+    })
+
+    it.each([null, [], 'text', 7])('rejects a non-object body %j', async (body) => {
+      const response = await POST(makeRequest(body as unknown as Record<string, unknown>))
+      expect(response.status).toBe(400)
+      expect(await response.json()).toEqual({ error: 'Invalid request body: expected a JSON object' })
+      expect(mockFetch).not.toHaveBeenCalled()
     })
 
     it.each([0, 31, 1.5, '7', null])('rejects lookbackDays %j with no upstream fetch', async (lookbackDays) => {
@@ -337,6 +357,82 @@ describe('POST /api/transfers', () => {
       expect(response.status).toBe(503)
       expect(await response.json()).toEqual({ error: 'Service temporarily unavailable' })
       expect(mockFetch).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  describe('blockTimestamp comes from transfer metadata', () => {
+    const timestampFor = async (overrides: Record<string, unknown>): Promise<unknown> => {
+      mockAlchemySuccess([makeAlchemyTransfer(overrides)])
+      const response = await POST(makeRequest(VALID_BODY))
+      const { transfers } = (await response.json()) as { transfers: { blockTimestamp: unknown }[] }
+      return transfers[0]!.blockTimestamp
+    }
+
+    it('forwards metadata.blockTimestamp', async () => {
+      expect(await timestampFor({})).toBe('2026-01-01T00:00:00Z')
+    })
+
+    it.each([undefined, {}, { blockTimestamp: 5 }])('returns null for metadata %j', async (metadata) => {
+      expect(await timestampFor({ metadata })).toBeNull()
+    })
+  })
+
+  describe('upstream timeouts', () => {
+    /** Every signal times out on the next tick; the requested budgets are recorded. */
+    const fastTimeouts = () =>
+      vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => {
+        const controller = new AbortController()
+        setTimeout(() => controller.abort(new DOMException('timed out', 'TimeoutError')), 0)
+        return controller.signal
+      })
+    const hung = (_url: string, init: RequestInit): Promise<never> =>
+      new Promise((_resolve, reject) => {
+        init.signal?.addEventListener('abort', () => reject(init.signal!.reason))
+      })
+    const hungBody = async (_url: string, init: RequestInit) => ({ ok: true, json: () => hung('', init) })
+
+    it.each([
+      ['request', hung],
+      ['body', hungBody],
+    ])('hung head %s → 503 and no transfers call', async (_name, impl) => {
+      const timeout = fastTimeouts()
+      mockFetch.mockImplementationOnce(impl)
+      const response = await POST(makeRequest(VALID_BODY))
+      expect(response.status).toBe(503)
+      expect(mockFetch).toHaveBeenCalledTimes(1)
+      expect(timeout.mock.calls).toEqual([[2_000]])
+    })
+
+    it.each([
+      ['request', hung],
+      ['body', hungBody],
+    ])('hung transfers %s → 503', async (_name, impl) => {
+      const timeout = fastTimeouts()
+      mockHead()
+      mockFetch.mockImplementationOnce(impl)
+      const response = await POST(makeRequest(VALID_BODY))
+      expect(response.status).toBe(503)
+      expect(timeout.mock.calls).toEqual([[2_000], [5_000]])
+    })
+  })
+
+  describe('API key never leaks', () => {
+    const KEY = 'leak-canary-key'
+    const leaking = new Error(`fetch failed: https://eth-mainnet.g.alchemy.com/v2/${KEY}`)
+
+    it.each([
+      ['head', () => mockFetch.mockRejectedValueOnce(leaking)],
+      ['transfers', () => { mockHead(); mockFetch.mockRejectedValueOnce(leaking) }],
+    ])('a rejected %s call exposes it neither in the body nor in console', async (_name, arrange) => {
+      process.env.ALCHEMY_API_KEY = KEY
+      const spies = (['log', 'info', 'warn', 'error', 'debug'] as const).map((level) =>
+        vi.spyOn(console, level).mockImplementation(() => {}),
+      )
+      arrange()
+      const response = await POST(makeRequest(VALID_BODY))
+      expect(response.status).toBe(503)
+      expect(await response.text()).not.toContain(KEY)
+      expect(spies.flatMap((spy) => spy.mock.calls).map(String).join()).not.toContain(KEY)
     })
   })
 

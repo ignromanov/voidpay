@@ -77,10 +77,10 @@ function parseWindow(lookbackDays: unknown, fromBlock: unknown): Parsed<Transfer
 }
 
 export function parseTransfersRequest(body: unknown): Parsed<TransfersRequest> {
-  const { chainId, toAddress, contractAddress, category, lookbackDays, fromBlock } = (body ?? {}) as Record<
-    string,
-    unknown
-  >
+  if (typeof body !== 'object' || body === null || Array.isArray(body)) {
+    return fail('Invalid request body: expected a JSON object')
+  }
+  const { chainId, toAddress, contractAddress, category, lookbackDays, fromBlock } = body as Record<string, unknown>
 
   if (typeof chainId !== 'number' || !Number.isInteger(chainId)) {
     return fail('Invalid chainId: must be an integer')
