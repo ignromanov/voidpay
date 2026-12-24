@@ -416,6 +416,24 @@ describe('POST /api/transfers', () => {
     })
   })
 
+  describe('malformed transfers payload', () => {
+    it.each([
+      ['null body', null],
+      ['number body', 7],
+      ['string body', 'ok'],
+      ['array body', []],
+      ['object transfers', { result: { transfers: {} } }],
+      ['string transfers', { result: { transfers: 'none' } }],
+      ['null transfers', { result: { transfers: null } }],
+    ])('%s → 502', async (_name, payload) => {
+      mockHead()
+      mockFetch.mockResolvedValueOnce({ ok: true, json: async () => payload })
+      const response = await POST(makeRequest(VALID_BODY))
+      expect(response.status).toBe(502)
+      expect(await response.json()).toEqual({ error: 'Invalid response from upstream provider' })
+    })
+  })
+
   describe('API key never leaks', () => {
     const KEY = 'leak-canary-key'
     const leaking = new Error(`fetch failed: https://eth-mainnet.g.alchemy.com/v2/${KEY}`)

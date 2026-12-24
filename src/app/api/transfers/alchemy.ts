@@ -23,6 +23,14 @@ function postRpc(
   })
 }
 
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function invalidUpstream(): Response {
+  return json({ error: 'Invalid response from upstream provider' }, 502)
+}
+
 /** Real chain head, or null when it cannot be established (caller fails closed). */
 export async function fetchHead(url: string): Promise<number | null> {
   try {
@@ -52,19 +60,24 @@ function transferParams(request: TransfersRequest, fromBlock: number): Record<st
 }
 
 export async function fetchTransfers(url: string, request: TransfersRequest, fromBlock: number): Promise<Response> {
-  let payload: { result?: { transfers?: Record<string, unknown>[] }; error?: unknown }
+  let payload: unknown
   try {
     const params = [transferParams(request, fromBlock)]
     const response = await postRpc(url, 1, 'alchemy_getAssetTransfers', params, TRANSFERS_TIMEOUT_MS)
     if (!response.ok) return json({ error: 'Upstream provider error' }, 502)
-    payload = (await response.json()) as typeof payload
+    payload = await response.json()
   } catch (error) {
     // Never log or echo the error: its message can carry the keyed URL
-    if (error instanceof SyntaxError) return json({ error: 'Invalid response from upstream provider' }, 502)
+    if (error instanceof SyntaxError) return invalidUpstream()
     return json({ error: 'Upstream provider unreachable' }, 503)
   }
+  if (!isObject(payload)) return invalidUpstream()
   if (payload.error) return json({ error: 'Upstream provider returned an error' }, 502)
 
+  const result = payload.result as { transfers?: unknown } | undefined
+  const transfers = result?.transfers === undefined ? [] : result.transfers
+  if (!Array.isArray(transfers)) return invalidUpstream()
+
   // W3-009: strip lossy / privacy fields
-  return json({ transfers: (payload.result?.transfers ?? []).map(stripTransfer) }, 200)
+  return json({ transfers: (transfers as Record<string, unknown>[]).map(stripTransfer) }, 200)
 }
