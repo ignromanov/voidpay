@@ -56,6 +56,15 @@ jobs:
             esac
           }
 
+          # estimator_drift: the deployment still models the head; remove after the release
+          classify_transfers() {
+            case "$1" in
+              400) echo estimator_drift ;;
+              503) echo unavailable ;; # limiter or chain head; the health row tells which
+              *) classify "$1" ;;
+            esac
+          }
+
           record() { # $1 endpoint, $2 chain, $3 http, $4 class
             printf '| %s | %s | %s | %s |\n' "$1" "$2" "$3" "$4" >> "$table"
             echo "$1 chain=$2 http=$3 class=$4"
@@ -68,29 +77,34 @@ jobs:
               -d "$2" "$1" 2>/dev/null || true
           }
 
-          header_ts() { # $1 chain, $2 hex block number; sets code, class, ts
+          # response-derived values: full-string match (no per-line semantics) before any arithmetic
+          is_hex() { [[ "$1" =~ ^0x[0-9a-fA-F]{1,12}$ ]]; }
+
+          get_header() { # $1 chain, $2 "latest" or hex number; sets code, class, num, ts
             local req
             req=$(jq -cn --arg block "$2" '{jsonrpc:"2.0",id:1,method:"eth_getBlockByNumber",params:[$block,false]}')
             code=$(post "$BASE_URL/api/rpc?chainId=$1" "$req")
             class=$(classify "$code")
+            num=$(jq -r '.result.number // empty' "$RUNNER_TEMP/resp" 2>/dev/null || true)
             ts=$(jq -r '.result.timestamp // empty' "$RUNNER_TEMP/resp" 2>/dev/null || true)
-            # response-derived: full-string match before any arithmetic
-            if [ "$class" = ok ] && ! [[ "$ts" =~ ^0x[0-9a-fA-F]{1,12}$ ]]; then class=provider_error; fi
+            if [ "$class" = ok ] && ! { is_hex "$num" && is_hex "$ts"; }; then class=provider_error; fi
           }
 
-          # The server sizes its search window from the coded block time with a 1.1 margin.
-          check_block_rate() { # $1 chain, $2 coded ms, $3 head (validated hex)
-            local span=$(( 21600000 / $2 )) head=$(( 16#${3#0x} )) newer=0 elapsed
-            header_ts "$1" "$3"
-            if [ "$class" = ok ]; then
-              newer=$(( 16#${ts#0x} ))
-              header_ts "$1" "$(printf '0x%x' $(( head - span )))"
+          # The server sizes its search window from the coded block time with a 1.1 margin,
+          # so alert while some of it is left: measured below 95% of coded.
+          check_block_rate() { # $1 chain, $2 coded ms, $3 head number, $4 head timestamp
+            local span=$(( 21600000 / $2 )) earlier elapsed
+            earlier=$(( 16#${3#0x} - span ))
+            if (( earlier <= 0 )); then
+              record block_rate "$1" skipped provider_error
+              return
             fi
+            get_header "$1" "$(printf '0x%x' "$earlier")"
             if [ "$class" = ok ]; then
-              elapsed=$(( newer - 16#${ts#0x} ))
-              if (( elapsed <= 0 )); then
+              elapsed=$(( 16#${4#0x} - 16#${ts#0x} ))
+              if (( 16#${num#0x} != earlier || elapsed <= 0 )); then
                 class=provider_error
-              elif (( $2 * span * 10 > elapsed * 11000 )); then
+              elif (( elapsed * 1000 * 100 < $2 * span * 95 )); then
                 class=block_rate_drift
               fi
             fi
@@ -98,27 +112,23 @@ jobs:
           }
 
           for chain in 1 8453 42161 10 137; do
-            code=$(post "$BASE_URL/api/rpc?chainId=$chain" \
-              '{"jsonrpc":"2.0","id":1,"method":"eth_blockNumber","params":[]}')
-            class=$(classify "$code")
-            block=$(jq -r '.result // empty' "$RUNNER_TEMP/resp" 2>/dev/null || true)
-            # response-derived: full-string match (no per-line semantics) before any arithmetic
-            if [ "$class" = ok ] && ! [[ "$block" =~ ^0x[0-9a-fA-F]{1,12}$ ]]; then
-              class=provider_error
+            get_header "$chain" latest
+            if [ "$class" = ok ]; then
+              printf -v "head_$chain" '%s' "$num"
+              printf -v "time_$chain" '%s' "$ts"
             fi
-            if [ "$class" = ok ]; then printf -v "head_$chain" '%s' "$block"; fi
             record /api/rpc "$chain" "$code" "$class"
           done
 
           for pair in $CODED_BLOCK_MS; do
             chain=${pair%%:*}
             head_var="head_$chain"
-            head_hex="${!head_var:-}"
-            if [ -z "$head_hex" ]; then
+            time_var="time_$chain"
+            if [ -z "${!head_var:-}" ]; then
               record block_rate "$chain" skipped no_head
               continue
             fi
-            check_block_rate "$chain" "${pair##*:}" "$head_hex"
+            check_block_rate "$chain" "${pair##*:}" "${!head_var}" "${!time_var}"
           done
 
           for chain in 1 8453 42161 10 137; do
@@ -134,7 +144,7 @@ jobs:
             body=$(jq -cn --argjson chain "$chain" --arg from "$from" \
               '{chainId:$chain,toAddress:"0x000000000000000000000000000000000000dEaD",lookbackDays:3,fromBlock:$from,category:"external"}')
             code=$(post "$BASE_URL/api/transfers" "$body")
-            record /api/transfers "$chain" "$code" "$(classify "$code")"
+            record /api/transfers "$chain" "$code" "$(classify_transfers "$code")"
           done
 
           code=$(curl -sS --max-time 20 -o "$RUNNER_TEMP/resp" -w '%{http_code}' "$BASE_URL/api/health" 2>/dev/null || true)

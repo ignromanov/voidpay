@@ -3,15 +3,17 @@
 `.github/workflows/synthetic-probe.yml` runs on `workflow_dispatch` against https://voidpay.xyz (#363). An external cron job starts it every 3 hours: GitHub's own schedule ran 44 of about 173 runs between 2026-11-27 and 2026-12-18, with gaps of up to 26 hours.
 
 ## Checks
-- `/api/rpc`: `eth_blockNumber` on chains 1, 8453, 42161, 10, 137. Expects 200 and a hex `result`.
-- Block rate: chains 1, 8453, 42161, 10, 137. Reads the header at the head and one about 6 hours earlier with `eth_getBlockByNumber` via `/api/rpc`, and compares the measured block time with the coded one (`CODED_BLOCK_MS` in the workflow, kept equal to `getAvgBlockTimeMs` by a test).
+- `/api/rpc`: `eth_getBlockByNumber("latest")` on chains 1, 8453, 42161, 10, 137. Expects 200 and a hex `number` and `timestamp`.
+- Block rate: chains 1, 8453, 42161, 10, 137. Takes the latest header from the check above, reads one about 6 hours earlier with `eth_getBlockByNumber` via `/api/rpc`, and compares the measured block time with the coded one (`CODED_BLOCK_MS` in the workflow, kept equal to `getAvgBlockTimeMs` by a test).
 - `/api/transfers`: chains 1, 8453, 42161, 10, 137, fixed public address, `lookbackDays: 3`. Expects 200. The body also carries `fromBlock` = head - 100 for a deployment that predates `lookbackDays`; drop it once that release is in production. A chain whose RPC check failed is recorded as `skipped no_head`.
 - `/api/health`: GET. Expects 200 and `checks.rateLimiter.reachable == true`.
 
 ## Alert classes
-- `limiter_unavailable`: 503, or health reports the limiter unreachable (Upstash down/archived).
-- `provider_error`: 502 or other 5xx, or a missing `result`.
-- `block_rate_drift`: a chain produces blocks more than 10% faster than coded, so the `/api/transfers` window (`lookbackDays` x coded rate x 1.1) no longer covers the requested days. Update `AVG_BLOCK_TIME_MS` in `src/entities/network/lib/block-estimates.ts` and `CODED_BLOCK_MS` in the workflow. `scripts/measure-block-times.ts` gives the current figures.
+- `limiter_unavailable`: 503 outside `/api/transfers`, or health reports the limiter unreachable (Upstash down/archived).
+- `unavailable`: 503 on `/api/transfers` (limiter or chain head unavailable; the health row tells which).
+- `estimator_drift`: 400 on `/api/transfers`. The deployed server still models the chain head (predates `lookbackDays`) and its model is off. Remove this class after the release that ships `lookbackDays`.
+- `provider_error`: 502 or other 5xx, or a missing, malformed or mismatched block header.
+- `block_rate_drift`: the measured block time is below 95% of the coded one. The `/api/transfers` window (`lookbackDays` x coded rate x 1.1) stops covering the requested days at about 91%, so this alerts before that. Update `AVG_BLOCK_TIME_MS` in `src/entities/network/lib/block-estimates.ts` and `CODED_BLOCK_MS` in the workflow. `scripts/measure-block-times.ts` gives the current figures.
 - `rate_limited`: 429 on the probe (bucket exhaustion or broken limiter config).
 - `blocked`: 403/415 (probe misconfiguration: Origin or Content-Type).
 - `unreachable` / `unexpected`: no response / any other status.

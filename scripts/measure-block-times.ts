@@ -3,7 +3,8 @@
  *
  * Measures the real block time of every supported chain via Alchemy and compares
  * it with the coded rates that size the /api/transfers window. The window carries
- * a 1.1 safety factor, so a chain more than 10% faster than coded fails the run.
+ * a 1.1 safety factor; a measured block time below 95% of coded fails the run,
+ * before that margin is used up.
  *
  * Run:  npx tsx scripts/measure-block-times.ts
  * Env:  ALCHEMY_API_KEY (loaded from .env.local if present)
@@ -28,7 +29,8 @@ const SAMPLE_BLOCKS: Record<number, number> = {
   84532: 43_200,
 }
 
-const MAX_SPEEDUP = 1.1
+/** Same threshold as the synthetic probe. */
+const MIN_MEASURED_PERCENT = 95
 
 function loadAlchemyKey(): string {
   if (process.env.ALCHEMY_API_KEY) return process.env.ALCHEMY_API_KEY
@@ -68,7 +70,7 @@ async function checkChain(chainId: number, sample: number, apiKey: string): Prom
 
   const codedMs = getAvgBlockTimeMs(chainId)
   const measuredMs = ((latest - earlier) * 1000) / sample
-  const ok = codedMs <= measuredMs * MAX_SPEEDUP
+  const ok = measuredMs * 100 >= codedMs * MIN_MEASURED_PERCENT
   console.log(`${chainId}\tcoded=${codedMs}ms\tmeasured=${measuredMs.toFixed(2)}ms\t${ok ? 'OK' : 'DRIFT'}`)
   return ok
 }
@@ -78,7 +80,8 @@ async function main(): Promise<void> {
   const results = await Promise.all(
     Object.entries(SAMPLE_BLOCKS).map(([id, sample]) =>
       checkChain(Number(id), sample, apiKey).catch((err) => {
-        console.error(`${id}\tFAILED: ${(err as Error).message}`)
+        // Name only: the message can carry the keyed RPC URL
+        console.error(`${id}\tFAILED: ${(err as Error).name}`)
         return false
       }),
     ),
@@ -91,6 +94,6 @@ async function main(): Promise<void> {
 }
 
 main().catch((err) => {
-  console.error(err)
+  console.error((err as Error).name)
   process.exit(1)
 })
