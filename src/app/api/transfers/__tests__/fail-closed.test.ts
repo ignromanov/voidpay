@@ -4,7 +4,6 @@
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { estimateCurrentBlock } from '@/entities/network'
 
 const { mockLimit, ctor } = vi.hoisted(() => ({
   mockLimit: vi.fn(),
@@ -34,7 +33,7 @@ const NOW = 1_800_000_000_000
 const BODY = {
   chainId: 1,
   toAddress: '0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045',
-  fromBlock: `0x${(estimateCurrentBlock(1)! - 10).toString(16)}`,
+  lookbackDays: 3,
   category: 'external',
 }
 
@@ -60,6 +59,7 @@ beforeEach(() => {
     ok: true,
     json: async () => ({ jsonrpc: '2.0', id: 1, result: { transfers: [] } }),
   })
+  mockFetch.mockResolvedValueOnce({ ok: true, json: async () => ({ jsonrpc: '2.0', id: 2, result: '0x1000000' }) })
   ctor.throws = false
   vi.stubEnv('KV_REST_API_URL', 'https://example.upstash.io')
   vi.stubEnv('KV_REST_API_TOKEN', 'test-token')

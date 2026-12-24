@@ -55,33 +55,29 @@ function makeAlchemyTransfer(overrides: Record<string, unknown> = {}): Record<st
   }
 }
 
-/** Mock the eth_blockNumber response used by the drift-correction safety net.
- *  Defaults to a huge sentinel value (10^12) that's above any realistic chain
- *  head on any supported network — prevents tests from triggering the retry path. */
-function mockBlockNumberSuccess(blockHex: string = '0xe8d4a51000'): void {
+/** Real chain head returned by the mocked eth_blockNumber. */
+const HEAD = 500_000_000
+
+function mockHead(blockHex: unknown = `0x${HEAD.toString(16)}`) {
   mockFetch.mockResolvedValueOnce({
     ok: true,
-    json: async () => ({
-      jsonrpc: '2.0',
-      id: 2,
-      result: blockHex,
-    }),
+    json: async () => ({ jsonrpc: '2.0', id: 2, result: blockHex }),
   })
 }
 
-/** Build a mock Alchemy JSON-RPC success response.
- *  Enqueues TWO responses to cover the parallel fetch in route.ts:
- *  (1) alchemy_getAssetTransfers, (2) eth_blockNumber (drift-correction safety net). */
+/** Enqueues the two upstream calls in route order: eth_blockNumber, then transfers. */
 function mockAlchemySuccess(transfers: Record<string, unknown>[] = [makeAlchemyTransfer()]) {
+  mockHead()
   mockFetch.mockResolvedValueOnce({
     ok: true,
-    json: async () => ({
-      jsonrpc: '2.0',
-      id: 1,
-      result: { transfers },
-    }),
+    json: async () => ({ jsonrpc: '2.0', id: 1, result: { transfers } }),
   })
-  mockBlockNumberSuccess()
+}
+
+/** Params of the alchemy_getAssetTransfers call (second upstream fetch). */
+function sentParams(): Record<string, unknown> {
+  const [, init] = mockFetch.mock.calls[1] as [string, RequestInit]
+  return (JSON.parse(init.body as string) as { params: [Record<string, unknown>] }).params[0]
 }
 
 /** Build a valid POST Request to /api/transfers. */
@@ -99,18 +95,21 @@ function makeRequest(
   })
 }
 
-// Use the same estimateCurrentBlock as the route — single source of truth.
-import { estimateCurrentBlock, getAvgBlockTimeMs, getMaxBlockAge } from '@/entities/network'
+import { getAvgBlockTimeMs } from '@/entities/network'
 import { checkRateLimit } from '@/shared/lib/edge-guard'
-const estimatedEthCurrent = estimateCurrentBlock(1)!
 
-/** Valid request body using current block well within the DoS cap. */
+/** Valid request body. */
 const VALID_BODY = {
   chainId: 1,
   toAddress: '0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045', // vitalik.eth checksummed
-  fromBlock: `0x${(estimatedEthCurrent - 10).toString(16)}`, // ~current block, well within 216,000-block DoS cap
+  lookbackDays: 3,
   category: 'external' as const,
 }
+
+const MAINNETS = [1, 8453, 10, 137, 42161]
+
+const expectedWindow = (chainId: number, days: number): number =>
+  Math.ceil((days * 86_400_000 * 11) / (10 * getAvgBlockTimeMs(chainId)))
 
 // ---------------------------------------------------------------------------
 // Import the route handler — will fail until route.ts is created (Red phase)
@@ -235,13 +234,10 @@ describe('POST /api/transfers', () => {
       expect(response.status).toBe(400)
     })
 
-    it('accepts all four supported chainIds', async () => {
-      // Use the same estimateCurrentBlock as the route — single source of truth.
-      for (const chainId of [1, 42161, 10, 137]) {
+    it('accepts all five mainnet chainIds', async () => {
+      for (const chainId of MAINNETS) {
         mockAlchemySuccess()
-        const estimatedCurrent = estimateCurrentBlock(chainId)!
-        const recentBlock = `0x${(estimatedCurrent - 10).toString(16)}`
-        const response = await POST(makeRequest({ ...VALID_BODY, chainId, fromBlock: recentBlock }))
+        const response = await POST(makeRequest({ ...VALID_BODY, chainId }))
         expect(response.status).toBe(200)
       }
     })
@@ -280,136 +276,99 @@ describe('POST /api/transfers', () => {
   })
 
   // -------------------------------------------------------------------------
-  // TC-4  Validation: fromBlock DoS cap via getMaxBlockAge → 400
+  // TC-4  Window anchored to the real chain head (#397)
   // -------------------------------------------------------------------------
-  describe('TC-4: fromBlock older than DoS cap → 400', () => {
-    it('rejects fromBlock 0x0 (genesis) on ETH mainnet', async () => {
-      // fromBlock = 0x0 is always rejected (zero guard)
-      const response = await POST(makeRequest({ ...VALID_BODY, fromBlock: '0x0' }))
-
-      expect(response.status).toBe(400)
-      const data = await response.json() as { error: string }
-      expect(data.error).toBeDefined()
+  describe('TC-4: window anchored to the real head', () => {
+    afterEach(() => {
+      vi.useRealTimers()
     })
 
-    it('rejects non-hex fromBlock', async () => {
-      const response = await POST(makeRequest({ ...VALID_BODY, fromBlock: '20000000' }))
-
-      expect(response.status).toBe(400)
+    it.each(MAINNETS)('sends fromBlock = head - window (chain %i)', async (chainId) => {
+      mockAlchemySuccess()
+      const response = await POST(makeRequest({ ...VALID_BODY, chainId, lookbackDays: 7 }))
+      expect(response.status).toBe(200)
+      expect(mockFetch).toHaveBeenCalledTimes(2)
+      expect(sentParams().fromBlock).toBe(`0x${(HEAD - expectedWindow(chainId, 7)).toString(16)}`)
     })
 
-    it('rejects missing fromBlock', async () => {
-      const { fromBlock: _, ...body } = VALID_BODY
+    it.each(['2020-01-01', '2040-01-01'])('does not depend on the clock (%s)', async (date) => {
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(new Date(date))
+      mockAlchemySuccess()
+      await POST(makeRequest(VALID_BODY))
+      expect(sentParams().fromBlock).toBe(`0x${(HEAD - expectedWindow(1, 3)).toString(16)}`)
+    })
+
+    it('never goes below block 1', async () => {
+      mockHead('0x10')
+      mockFetch.mockResolvedValueOnce({ ok: true, json: async () => ({ result: { transfers: [] } }) })
+      await POST(makeRequest(VALID_BODY))
+      expect(sentParams().fromBlock).toBe('0x1')
+    })
+
+    it.each([0, 31, 1.5, '7', null])('rejects lookbackDays %j with no upstream fetch', async (lookbackDays) => {
+      const response = await POST(makeRequest({ ...VALID_BODY, lookbackDays }))
+      expect(response.status).toBe(400)
+      expect(mockFetch).not.toHaveBeenCalled()
+    })
+
+    it('rejects a body with neither lookbackDays nor fromBlock', async () => {
+      const { lookbackDays: _, ...body } = VALID_BODY
       const response = await POST(makeRequest(body))
-
       expect(response.status).toBe(400)
+      expect(mockFetch).not.toHaveBeenCalled()
     })
   })
 
-  // -------------------------------------------------------------------------
-  // TC-5  Validation: invalid category → 400
-  // -------------------------------------------------------------------------
-  // fromBlock upper bound (#368) — rejected with zero upstream fetches
-  // -------------------------------------------------------------------------
-  describe('fromBlock upper bound', () => {
-    const toleranceBlocks = Math.floor(86_400_000 / getAvgBlockTimeMs(1))
+  describe('head lookup fails closed', () => {
+    const failures: [string, () => void][] = [
+      ['network error', () => mockFetch.mockRejectedValueOnce(new Error('secret upstream text'))],
+      ['HTTP 500', () => mockFetch.mockResolvedValueOnce({ ok: false, status: 500 })],
+      ['non-JSON body', () => mockFetch.mockResolvedValueOnce({ ok: true, json: async () => { throw new Error('bad') } })],
+      ['garbage result', () => mockHead('latest')],
+      ['missing result', () => mockHead(null)],
+      ['zero head', () => mockHead('0x0')],
+      ['null body', () => mockFetch.mockResolvedValueOnce({ ok: true, json: async () => null })],
+    ]
 
-    it.each(['0x1234567890abc', '0x00000000000001'])('rejects fromBlock longer than 12 hex digits (%s)', async (fromBlock) => {
-      const response = await POST(makeRequest({ ...VALID_BODY, fromBlock }))
-      expect(response.status).toBe(400)
-      expect(mockFetch).not.toHaveBeenCalled()
+    it.each(failures)('%s → 503 and no transfers call', async (_name, arrange) => {
+      arrange()
+      const response = await POST(makeRequest(VALID_BODY))
+      expect(response.status).toBe(503)
+      expect(await response.json()).toEqual({ error: 'Service temporarily unavailable' })
+      expect(mockFetch).toHaveBeenCalledTimes(1)
     })
+  })
 
-    it('rejects 0xffffffff (forced drift-retry) with no upstream fetch', async () => {
-      const response = await POST(makeRequest({ ...VALID_BODY, fromBlock: '0xffffffff' }))
-      expect(response.status).toBe(400)
-      expect(mockFetch).not.toHaveBeenCalled()
-    })
+  describe('legacy fromBlock (transition)', () => {
+    const { lookbackDays: _, ...LEGACY } = VALID_BODY
+    const lo = HEAD - expectedWindow(1, 30)
+    const hi = HEAD - expectedWindow(1, 3)
+    const mid = lo + 1_000
+    const hex = (n: number): string => `0x${n.toString(16)}`
 
-    it('rejects fromBlock beyond estimate + ~1 day of blocks with no upstream fetch', async () => {
-      const beyond = estimatedEthCurrent + toleranceBlocks + 1_000
-      const response = await POST(makeRequest({ ...VALID_BODY, fromBlock: `0x${beyond.toString(16)}` }))
-      expect(response.status).toBe(400)
-      expect(mockFetch).not.toHaveBeenCalled()
-    })
-
-    it('accepts fromBlock slightly ahead of the estimate (inside the tolerance)', async () => {
+    it.each([
+      ['ahead of head', HEAD + 1_000_000, hi],
+      ['just under head', HEAD - 100, hi],
+      ['older than 30 days', 5, lo],
+      ['inside the range', mid, mid],
+    ])('%s → 200 and clamped', async (_name, sent, expected) => {
       mockAlchemySuccess()
-      const ahead = estimatedEthCurrent + Math.floor(toleranceBlocks / 2)
-      const response = await POST(makeRequest({ ...VALID_BODY, fromBlock: `0x${ahead.toString(16)}` }))
+      const response = await POST(makeRequest({ ...LEGACY, fromBlock: hex(sent) }))
       expect(response.status).toBe(200)
+      expect(sentParams().fromBlock).toBe(hex(expected))
     })
 
-    describe('estimator calibration (#395)', () => {
-      // Independent real-chain measurements taken 2026-12-05 (anchor block, unix seconds, real ms/block).
-      const REAL_CHAINS = [
-        { chainId: 1, block: 26_562_194, unixSec: 1_796_452_307, blockTimeMs: 12_036 },
-        { chainId: 8453, block: 66_309_702, unixSec: 1_796_452_316, blockTimeMs: 200 },
-        { chainId: 10, block: 160_426_773, unixSec: 1_796_452_323, blockTimeMs: 2_000 },
-        { chainId: 137, block: 98_497_892, unixSec: 1_796_452_328, blockTimeMs: 1_500 },
-        { chainId: 42161, block: 530_359_548, unixSec: 1_796_452_335, blockTimeMs: 285 },
-      ]
-      const SIX_HOURS_MS = 6 * 3_600_000
-
-      afterEach(() => {
-        vi.useRealTimers()
-      })
-
-      it.each(REAL_CHAINS)(
-        'accepts fromBlock = real head - 100 six hours after calibration (chain $chainId)',
-        async ({ chainId, block, unixSec, blockTimeMs }) => {
-          vi.useFakeTimers({ toFake: ['Date'] })
-          vi.setSystemTime(unixSec * 1000 + SIX_HOURS_MS)
-          const realHead = block + Math.floor(SIX_HOURS_MS / blockTimeMs)
-          mockAlchemySuccess()
-          const response = await POST(
-            makeRequest({ ...VALID_BODY, chainId, fromBlock: `0x${(realHead - 100).toString(16)}` }),
-          )
-          expect(response.status).toBe(200)
-        },
-      )
-
-      it.each(REAL_CHAINS)(
-        'accepts fromBlock = estimateCurrentBlock - 100 at a fixed time (chain $chainId)',
-        async ({ chainId, unixSec }) => {
-          vi.useFakeTimers({ toFake: ['Date'] })
-          vi.setSystemTime(unixSec * 1000 + SIX_HOURS_MS)
-          mockAlchemySuccess()
-          const fromBlock = `0x${(estimateCurrentBlock(chainId)! - 100).toString(16)}`
-          const response = await POST(makeRequest({ ...VALID_BODY, chainId, fromBlock }))
-          expect(response.status).toBe(200)
-        },
-      )
-
-      it.each(REAL_CHAINS)(
-        'still rejects fromBlock older than the DoS cap (chain $chainId)',
-        async ({ chainId, unixSec }) => {
-          vi.useFakeTimers({ toFake: ['Date'] })
-          vi.setSystemTime(unixSec * 1000 + SIX_HOURS_MS)
-          const tooOld = estimateCurrentBlock(chainId)! - getMaxBlockAge(chainId) - 1_000
-          const response = await POST(
-            makeRequest({ ...VALID_BODY, chainId, fromBlock: `0x${tooOld.toString(16)}` }),
-          )
-          expect(response.status).toBe(400)
-          expect(mockFetch).not.toHaveBeenCalled()
-        },
-      )
+    it.each(['0x0', '20000000', '0x1234567890abc', '', 5])('rejects fromBlock %j with no upstream fetch', async (fromBlock) => {
+      const response = await POST(makeRequest({ ...LEGACY, fromBlock }))
+      expect(response.status).toBe(400)
+      expect(mockFetch).not.toHaveBeenCalled()
     })
 
-    it('rejects when the chain has no estimate anchor', async () => {
-      vi.resetModules()
-      vi.doMock('@/entities/network', async (importOriginal) => ({
-        ...(await importOriginal<typeof import('@/entities/network')>()),
-        estimateCurrentBlock: () => null,
-      }))
-      try {
-        const { POST: localPost } = await import('../route')
-        const response = await localPost(makeRequest(VALID_BODY))
-        expect(response.status).toBe(400)
-        expect(mockFetch).not.toHaveBeenCalled()
-      } finally {
-        vi.doUnmock('@/entities/network')
-      }
+    it('lookbackDays wins when both are sent', async () => {
+      mockAlchemySuccess()
+      await POST(makeRequest({ ...VALID_BODY, lookbackDays: 10, fromBlock: hex(HEAD - 100) }))
+      expect(sentParams().fromBlock).toBe(hex(HEAD - expectedWindow(1, 10)))
     })
   })
 
@@ -507,14 +466,8 @@ describe('POST /api/transfers', () => {
         maxCount: '0xff',
       }))
 
-      // fetch is called twice: (1) alchemy_getAssetTransfers, (2) eth_blockNumber.
-      // Inspect calls[0] — the transfers call — to verify maxCount.
       expect(mockFetch).toHaveBeenCalledTimes(2)
-      const [, fetchInit] = mockFetch.mock.calls[0] as [string, RequestInit]
-      const sentBody = JSON.parse(fetchInit.body as string) as {
-        params: [{ maxCount: string }]
-      }
-      expect(sentBody.params[0].maxCount).toBe('0x14')
+            expect(sentParams().maxCount).toBe('0x14')
     })
 
     it('always sends maxCount "0x14" even without client override', async () => {
@@ -522,11 +475,7 @@ describe('POST /api/transfers', () => {
 
       await POST(makeRequest(VALID_BODY))
 
-      const [, fetchInit] = mockFetch.mock.calls[0] as [string, RequestInit]
-      const sentBody = JSON.parse(fetchInit.body as string) as {
-        params: [{ maxCount: string }]
-      }
-      expect(sentBody.params[0].maxCount).toBe('0x14')
+            expect(sentParams().maxCount).toBe('0x14')
     })
   })
 
@@ -541,11 +490,7 @@ describe('POST /api/transfers', () => {
 
       await POST(makeRequest({ ...VALID_BODY, toAddress: lowercase }))
 
-      const [, fetchInit] = mockFetch.mock.calls[0] as [string, RequestInit]
-      const sentBody = JSON.parse(fetchInit.body as string) as {
-        params: [{ toAddress: string }]
-      }
-      expect(sentBody.params[0].toAddress).toBe(checksummed)
+            expect(sentParams().toAddress).toBe(checksummed)
     })
 
     it('forwards checksummed address when client sends mixed-case', async () => {
@@ -555,11 +500,7 @@ describe('POST /api/transfers', () => {
 
       await POST(makeRequest({ ...VALID_BODY, toAddress: mixedCase }))
 
-      const [, fetchInit] = mockFetch.mock.calls[0] as [string, RequestInit]
-      const sentBody = JSON.parse(fetchInit.body as string) as {
-        params: [{ toAddress: string }]
-      }
-      expect(sentBody.params[0].toAddress).toBe(checksummed)
+            expect(sentParams().toAddress).toBe(checksummed)
     })
   })
 
@@ -717,17 +658,11 @@ describe('POST /api/transfers', () => {
     })
 
     it('does not leak upstream error detail field in 502 responses', async () => {
-      // Transfers call returns an Alchemy error — drift-correction path needs a
-      // block number mock too (route.ts always fetches it in parallel).
+      mockHead()
       mockFetch.mockResolvedValueOnce({
         ok: true,
-        json: async () => ({
-          jsonrpc: '2.0',
-          id: 1,
-          error: { code: -32600, message: 'Invalid API key' },
-        }),
+        json: async () => ({ jsonrpc: '2.0', id: 1, error: { code: -32600, message: 'Invalid API key' } }),
       })
-      mockBlockNumberSuccess()
 
       const response = await POST(makeRequest(VALID_BODY))
 
@@ -746,12 +681,7 @@ describe('POST /api/transfers', () => {
 
       await POST(makeRequest({ ...VALID_BODY, category: 'external' }))
 
-      const [, fetchInit] = mockFetch.mock.calls[0] as [string, RequestInit]
-      const sentBody = JSON.parse(fetchInit.body as string) as {
-        params: [{ contractAddresses?: string[] }]
-      }
-      // contractAddresses must be absent or empty for external
-      const ca = sentBody.params[0].contractAddresses
+            const ca = sentParams().contractAddresses as string[] | undefined
       expect(!ca || ca.length === 0).toBe(true)
     })
 
@@ -765,70 +695,8 @@ describe('POST /api/transfers', () => {
         contractAddress,
       }))
 
-      const [, fetchInit] = mockFetch.mock.calls[0] as [string, RequestInit]
-      const sentBody = JSON.parse(fetchInit.body as string) as {
-        params: [{ contractAddresses: string[] }]
-      }
-      expect(sentBody.params[0].contractAddresses).toContain(contractAddress)
+            expect(sentParams().contractAddresses).toContain(contractAddress)
     })
   })
 
-  // -------------------------------------------------------------------------
-  // Drift correction safety net — eth_blockNumber clamps a drifted fromBlock
-  // -------------------------------------------------------------------------
-  describe('drift correction: clamps fromBlock ahead of real chain head', () => {
-    it('retries transfers with a safe lookback when fromBlock > realCurrentBlock', async () => {
-      // Client fromBlock is well within the DoS cap but well above the real
-      // chain head — the route must detect drift and retry with a corrected value.
-      const clientFromBlock = estimatedEthCurrent - 100
-      const realCurrentBlock = clientFromBlock - 50_000 // 50k blocks behind client
-
-      // (1) First transfers call — returns empty because fromBlock is ahead of head
-      mockFetch.mockResolvedValueOnce({
-        ok: true,
-        json: async () => ({ jsonrpc: '2.0', id: 1, result: { transfers: [] } }),
-      })
-      // (2) Block number call — returns realCurrentBlock (below client fromBlock)
-      mockBlockNumberSuccess(`0x${realCurrentBlock.toString(16)}`)
-      // (3) Retry transfers call — must be triggered with corrected fromBlock
-      const matchingTransfer = makeAlchemyTransfer()
-      mockFetch.mockResolvedValueOnce({
-        ok: true,
-        json: async () => ({ jsonrpc: '2.0', id: 1, result: { transfers: [matchingTransfer] } }),
-      })
-
-      const response = await POST(
-        makeRequest({ ...VALID_BODY, fromBlock: `0x${clientFromBlock.toString(16)}` }),
-      )
-
-      expect(response.status).toBe(200)
-      // 3 fetch calls total: initial transfers + blockNumber + retry transfers
-      expect(mockFetch).toHaveBeenCalledTimes(3)
-
-      // The retry (3rd call) must send a fromBlock at or below realCurrentBlock,
-      // clamped via the ~3-day lookback window.
-      const [, retryInit] = mockFetch.mock.calls[2] as [string, RequestInit]
-      const retryBody = JSON.parse(retryInit.body as string) as {
-        method: string
-        params: [{ fromBlock: string }]
-      }
-      expect(retryBody.method).toBe('alchemy_getAssetTransfers')
-      const retryFromBlock = parseInt(retryBody.params[0].fromBlock, 16)
-      expect(retryFromBlock).toBeLessThanOrEqual(realCurrentBlock)
-      expect(retryFromBlock).toBeGreaterThan(0)
-
-      // Returned payload uses the retry response (matching transfer)
-      const data = (await response.json()) as { transfers: Record<string, unknown>[] }
-      expect(data.transfers).toHaveLength(1)
-    })
-
-    it('does not retry when fromBlock is already at or below real chain head', async () => {
-      mockAlchemySuccess() // transfers + blockNumber (sentinel huge block)
-
-      await POST(makeRequest(VALID_BODY))
-
-      // Only the original 2 calls — no retry, since sentinel block (1e12) > fromBlock
-      expect(mockFetch).toHaveBeenCalledTimes(2)
-    })
-  })
 })
