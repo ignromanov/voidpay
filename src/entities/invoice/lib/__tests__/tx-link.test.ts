@@ -13,6 +13,14 @@ describe('isTxLinkedToOtherInvoice (W3-006)', () => {
     expect(isTxLinkedToOtherInvoice(invoices, HASH, 'one')).toBe(false)
   })
 
+  it.each([
+    ['stored upper-case', `0x${'A'.repeat(64)}`, HASH],
+    ['incoming upper-case', HASH, `0x${'A'.repeat(64)}`],
+  ])('ignores hex case (%s)', (_name, stored, incoming) => {
+    const linked = [{ contentHash: 'one', txHash: stored }]
+    expect(isTxLinkedToOtherInvoice(linked, incoming, 'two')).toBe(true)
+  })
+
   it('is false for an unused hash', () => {
     expect(isTxLinkedToOtherInvoice(invoices, `0x${'b'.repeat(64)}`, 'two')).toBe(false)
   })

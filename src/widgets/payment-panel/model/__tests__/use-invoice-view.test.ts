@@ -37,6 +37,9 @@ vi.mock('@/features/payment', () => ({
   }),
 }))
 
+const mockToast = vi.hoisted(() => ({ info: vi.fn(), error: vi.fn() }))
+vi.mock('@/shared/lib/toast', () => ({ toast: mockToast }))
+
 import { useInvoiceView } from '../use-invoice-view'
 import { useTrackedInvoiceStore } from '@/entities/invoice'
 
@@ -103,6 +106,57 @@ describe('useInvoiceView', () => {
     expect(mockTrack).toHaveBeenCalledWith('error_decode', {
       error_type: 'CORRUPTED_DATA',
       page: 'invoice',
+    })
+  })
+
+  describe('manual txHash', () => {
+    const HASH = `0x${'a'.repeat(64)}` as const
+    const UPPER = `0x${'A'.repeat(64)}` as const
+    const CONTENT_HASH = '0xcontenthash123'
+
+    async function renderDecoded() {
+      mockHash = 'valid-hash-fragment'
+      mockParseInvoiceHash.mockResolvedValue({
+        success: true,
+        data: TEST_INVOICES.minimal(),
+        contentHash: CONTENT_HASH,
+      })
+      const hook = renderHook(() => useInvoiceView({ source: 'received' }))
+      await waitFor(() => expect(hook.result.current.contentHash).toBe(CONTENT_HASH))
+      return hook
+    }
+
+    const trackedInvoice = () =>
+      useTrackedInvoiceStore.getState().invoices.find((inv) => inv.contentHash === CONTENT_HASH)
+
+    it('rejects a tx already linked to another invoice (W3-006)', async () => {
+      const { result } = await renderDecoded()
+      act(() => {
+        const store = useTrackedInvoiceStore.getState()
+        store.trackView({
+          contentHash: 'other-invoice',
+          invoiceId: 'INV-OTHER',
+          invoiceUrl: 'http://localhost/pay#other',
+          source: 'received',
+          viewedAt: '2026-01-01T00:00:00.000Z',
+        })
+        store.setTxHash('other-invoice', HASH, true)
+      })
+
+      act(() => result.current.verifyTxHash({ txHash: HASH }))
+
+      expect(trackedInvoice()?.txHash).toBeUndefined()
+      expect(mockToast.error).toHaveBeenCalledWith('This transaction is already linked to another invoice')
+    })
+
+    it('recognises its own tx in a different hex case', async () => {
+      const { result } = await renderDecoded()
+      act(() => useTrackedInvoiceStore.getState().setTxHash(CONTENT_HASH, HASH, true))
+
+      act(() => result.current.verifyTxHash({ txHash: UPPER }))
+
+      expect(trackedInvoice()?.txHash).toBe(HASH)
+      expect(mockToast.info).toHaveBeenCalledWith('This transaction is already linked to this invoice')
     })
   })
 })

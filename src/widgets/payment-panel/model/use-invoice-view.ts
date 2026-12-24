@@ -203,7 +203,7 @@ export function useInvoiceView({ source }: UseInvoiceViewOptions): InvoiceViewSt
     const store = useTrackedInvoiceStore.getState()
 
     const current = store.invoices.find((inv) => inv.contentHash === contentHash)
-    if (current?.txHash === hash) {
+    if (current?.txHash?.toLowerCase() === hash.toLowerCase()) {
       toast.info('This transaction is already linked to this invoice')
       return
     }

@@ -4,5 +4,6 @@ export function isTxLinkedToOtherInvoice(
   txHash: string,
   contentHash: string
 ): boolean {
-  return invoices.some((inv) => inv.txHash === txHash && inv.contentHash !== contentHash)
+  const needle = txHash.toLowerCase()
+  return invoices.some((inv) => inv.txHash?.toLowerCase() === needle && inv.contentHash !== contentHash)
 }
