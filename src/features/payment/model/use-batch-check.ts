@@ -13,7 +13,7 @@ import { useState, useCallback, useRef, useEffect } from 'react'
 import { useTrackedInvoiceStore, type InvoiceSource } from '@/entities/invoice'
 import { matchTransfer } from '../lib/match-transfer'
 import type { TransferResult } from '../lib/match-transfer'
-import { estimateFromBlockHex } from '@/entities/network'
+import { getLookbackDays } from '@/entities/network'
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -120,7 +120,7 @@ export function useBatchCheck({ source, decodeInvoiceUrl }: UseBatchCheckParams)
 
           const category: 'external' | 'erc20' = tokenAddress ? 'erc20' : 'external'
           const exactTotal = BigInt(total ?? '0')
-          const fromBlock = estimateFromBlockHex(networkId, issuedAt)
+          const lookbackDays = getLookbackDays(issuedAt)
 
           const response = await fetch('/api/transfers', {
             method: 'POST',
@@ -129,7 +129,7 @@ export function useBatchCheck({ source, decodeInvoiceUrl }: UseBatchCheckParams)
               toAddress,
               chainId: networkId,
               category,
-              fromBlock,
+              lookbackDays,
               ...(tokenAddress ? { contractAddress: tokenAddress } : {}),
             }),
             signal: controller.signal,

@@ -1,6 +1,7 @@
 import type { MutableRefObject, Dispatch } from 'react'
 import { matchTransfer } from '../../lib/match-transfer'
 import type { TransferResult } from '../../lib/match-transfer'
+import { getLookbackDays } from '@/entities/network'
 import { MAX_CONSECUTIVE_429 } from './constants'
 import type { Action } from './reducer'
 
@@ -12,7 +13,7 @@ export interface DoFetchParams {
   toAddress: string
   chainId: number
   category: 'external' | 'erc20'
-  fromBlock: string
+  issuedAt: number
   contractAddress?: string
   exactTotal: bigint
 }
@@ -32,7 +33,7 @@ export function createDoFetch(
   dispatch: Dispatch<Action>,
   flushStop: (isError?: boolean, errorMsg?: string) => void,
 ): () => Promise<TransferResult | null> {
-  const { toAddress, chainId, category, fromBlock, contractAddress, exactTotal } = params
+  const { toAddress, chainId, category, issuedAt, contractAddress, exactTotal } = params
   const { abortRef, consec429Ref } = refs
 
   return async (): Promise<TransferResult | null> => {
@@ -50,7 +51,8 @@ export function createDoFetch(
           toAddress,
           chainId,
           category,
-          fromBlock,
+          // Computed per fetch so a long-open tab does not slide past the issue date
+          lookbackDays: getLookbackDays(issuedAt),
           ...(contractAddress ? { contractAddress } : {}),
         }),
         signal: controller.signal,

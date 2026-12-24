@@ -18,11 +18,9 @@ vi.mock('../../lib/match-transfer', () => ({
 }))
 
 // ---------------------------------------------------------------------------
-// Mock estimateFromBlockHex
+// Real lookback helper, without the barrel's wallet hooks
 // ---------------------------------------------------------------------------
-vi.mock('@/entities/network', () => ({
-  estimateFromBlockHex: (_chainId: number, _issuedAt: number) => '0xabc123',
-}))
+vi.mock('@/entities/network', async () => await vi.importActual('@/entities/network/lib/block-estimates'))
 
 // ---------------------------------------------------------------------------
 // Mock invoice store
@@ -158,8 +156,10 @@ describe('useBatchCheck', () => {
       toAddress: expect.any(String),
       chainId: expect.any(Number),
       category: expect.stringMatching(/^(external|erc20)$/),
-      fromBlock: '0xabc123',
+      lookbackDays: 3,
     })
+    expect(body).not.toHaveProperty('fromBlock')
+    expect(body).not.toHaveProperty('issuedAt')
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(DELAY_MS + 100)
@@ -174,6 +174,20 @@ describe('useBatchCheck', () => {
     })
 
     expect(mockFetch).toHaveBeenCalledTimes(2)
+  })
+
+  it('sends lookbackDays 30 for a 45-day-old invoice', async () => {
+    mockInvoices = [makeInvoice('INV-OLD', 'created')]
+    mockDecoder.mockReturnValue({ ...DECODED_INVOICE, issuedAt: Math.floor(Date.now() / 1000) - 45 * 86_400 })
+    const { result } = renderBatchCheck()
+
+    act(() => {
+      result.current.checkAll()
+    })
+
+    await waitFor(() => expect(mockFetch).toHaveBeenCalledTimes(1))
+    const init = mockFetch.mock.calls[0]![1] as RequestInit
+    expect(JSON.parse(init.body as string).lookbackDays).toBe(30)
   })
 
   // -------------------------------------------------------------------------

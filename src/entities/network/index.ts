@@ -53,13 +53,7 @@ export { detectNetworkMismatch, useNetworkMismatch } from './lib/network-mismatc
 export type { DetectNetworkMismatchParams, NetworkMismatchResult } from './lib/network-mismatch'
 
 // Block estimation utilities (no React — safe for Edge runtime)
-export {
-  getMaxBlockAge,
-  getAvgBlockTimeMs,
-  estimateCurrentBlock,
-  estimateFromBlockHex,
-  estimateBlockFromTimestamp,
-} from './lib/block-estimates'
+export { getAvgBlockTimeMs, getLookbackDays } from './lib/block-estimates'
 
 // Testnet utilities (from lib layer)
 export { TESTNET_PARENT, resolveMainnetId, withTestnets } from './lib/testnet-utils'
