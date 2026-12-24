@@ -32,7 +32,7 @@ const SAMPLE_BLOCKS: Record<number, number> = {
 /** Same threshold as the synthetic probe. */
 const MIN_MEASURED_PERCENT = 95
 
-function loadAlchemyKey(): string {
+function loadAlchemyKey(): string | undefined {
   if (process.env.ALCHEMY_API_KEY) return process.env.ALCHEMY_API_KEY
   try {
     const envFile = readFileSync(resolve(process.cwd(), '.env.local'), 'utf8')
@@ -41,7 +41,7 @@ function loadAlchemyKey(): string {
   } catch {
     // fall through
   }
-  throw new Error('ALCHEMY_API_KEY not found in env or .env.local')
+  return undefined
 }
 
 async function rpcCall<T>(url: string, method: string, params: unknown[]): Promise<T> {
@@ -77,6 +77,10 @@ async function checkChain(chainId: number, sample: number, apiKey: string): Prom
 
 async function main(): Promise<void> {
   const apiKey = loadAlchemyKey()
+  if (!apiKey) {
+    console.error('ALCHEMY_API_KEY not found in env or .env.local')
+    process.exit(1)
+  }
   const results = await Promise.all(
     Object.entries(SAMPLE_BLOCKS).map(([id, sample]) =>
       checkChain(Number(id), sample, apiKey).catch((err) => {
