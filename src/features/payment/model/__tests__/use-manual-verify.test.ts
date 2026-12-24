@@ -37,7 +37,7 @@ const mockSetError = vi.fn()
 const mockGetInvoice = vi.fn()
 const mockInvoices: Array<{ contentHash: string; invoiceId: string; txHash?: string }> = []
 
-vi.mock('@/entities/invoice', () => {
+vi.mock('@/entities/invoice', async () => {
   const getStore = () => ({
     invoices: mockInvoices,
     setTxHash: mockSetTxHash,
@@ -51,7 +51,10 @@ vi.mock('@/entities/invoice', () => {
   })
   // Support useTrackedInvoiceStore.getState() for non-reactive access
   ;(hook as unknown as Record<string, unknown>).getState = getStore
-  return { useTrackedInvoiceStore: hook }
+  return {
+    ...(await vi.importActual('@/entities/invoice/lib/tx-link')),
+    useTrackedInvoiceStore: hook,
+  }
 })
 
 // ---------------------------------------------------------------------------

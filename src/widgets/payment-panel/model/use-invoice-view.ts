@@ -22,7 +22,12 @@ import { parseInvoiceHash, mapParseErrorToDecodeType } from '@/features/invoice-
 import { track, AnalyticsEvent, getReferrerDomain } from '@/features/analytics'
 import { usePaymentPolling } from '@/features/payment'
 import type { UsePaymentPollingResult } from '@/features/payment'
-import { useTrackedInvoiceStore, computeInvoiceStatus, computeAmounts } from '@/entities/invoice'
+import {
+  useTrackedInvoiceStore,
+  computeInvoiceStatus,
+  computeAmounts,
+  isTxLinkedToOtherInvoice,
+} from '@/entities/invoice'
 import { getNetworkName } from '@/entities/network'
 import { nowISO } from '@/shared/lib/date-time'
 import { toast } from '@/shared/lib/toast'
@@ -204,10 +209,7 @@ export function useInvoiceView({ source }: UseInvoiceViewOptions): InvoiceViewSt
     }
 
     // W3-006: reject if already linked to a different invoice
-    const alreadyLinked = store.invoices.some(
-      (inv) => inv.txHash === hash && inv.contentHash !== contentHash,
-    )
-    if (alreadyLinked) {
+    if (isTxLinkedToOtherInvoice(store.invoices, hash, contentHash)) {
       toast.error('This transaction is already linked to another invoice')
       return
     }

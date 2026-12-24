@@ -36,16 +36,21 @@ let mockInvoices: Array<{
   createdAt: string
 }> = []
 
-vi.mock('@/entities/invoice', () => ({
-  useTrackedInvoiceStore: vi.fn((selector?: (s: Record<string, unknown>) => unknown) => {
-    const store = {
-      invoices: mockInvoices,
-      setTxHash: mockSetTxHash,
-      setValidated: mockSetValidated,
-    }
+vi.mock('@/entities/invoice', async () => {
+  const getStore = () => ({
+    invoices: mockInvoices,
+    setTxHash: mockSetTxHash,
+    setValidated: mockSetValidated,
+  })
+  const hook = vi.fn((selector?: (s: Record<string, unknown>) => unknown) => {
+    const store = getStore()
     return selector ? selector(store) : store
-  }),
-}))
+  })
+  return {
+    ...(await vi.importActual('@/entities/invoice/lib/tx-link')),
+    useTrackedInvoiceStore: Object.assign(hook, { getState: getStore }),
+  }
+})
 
 // ---------------------------------------------------------------------------
 // Subject under test
@@ -311,6 +316,7 @@ describe('useBatchCheck', () => {
     expect(mockMatchTransfer).toHaveBeenCalledWith(
       expect.any(Array),
       BigInt('1000000000000000000'),
+      DECODED_INVOICE.issuedAt,
       undefined, // no tokenAddress in DECODED_INVOICE
     )
 

@@ -10,7 +10,7 @@
 'use client'
 
 import { useState, useCallback, useRef, useEffect } from 'react'
-import { useTrackedInvoiceStore, type InvoiceSource } from '@/entities/invoice'
+import { useTrackedInvoiceStore, isTxLinkedToOtherInvoice, type InvoiceSource } from '@/entities/invoice'
 import { matchTransfer } from '../lib/match-transfer'
 import type { TransferResult } from '../lib/match-transfer'
 import { getLookbackDays } from '@/entities/network'
@@ -137,18 +137,22 @@ export function useBatchCheck({ source, decodeInvoiceUrl }: UseBatchCheckParams)
 
           if (response.ok) {
             const data = (await response.json()) as { transfers: TransferResult[] }
-            const match = matchTransfer(data.transfers, exactTotal, tokenAddress)
+            // Read the store now: earlier iterations may have claimed a transfer
+            const { invoices: current } = useTrackedInvoiceStore.getState()
+            const candidates = data.transfers.filter(
+              (t) => !isTxLinkedToOtherInvoice(current, t.hash, invoice.contentHash),
+            )
+            const match = matchTransfer(candidates, exactTotal, issuedAt, tokenAddress)
             if (match) {
               // Exact-amount match against an on-chain transfer is sufficient
               // proof-of-payment — upgrade directly to validated with the
-              // block timestamp as paidAt (instead of leaving 'confirming').
+              // block timestamp as paidAt. Without a block time the age of the
+              // payment is unknown: leave it 'confirming' for receipt checks.
               setTxHash(invoice.contentHash, match.hash, false)
-              const blockTimeMs = Date.parse(match.blockTimestamp)
-              setValidated(
-                invoice.contentHash,
-                true,
-                Number.isFinite(blockTimeMs) ? blockTimeMs : undefined,
-              )
+              const blockTimeMs = Date.parse(match.blockTimestamp ?? '')
+              if (Number.isFinite(blockTimeMs)) {
+                setValidated(invoice.contentHash, true, blockTimeMs)
+              }
             }
           }
         } catch {

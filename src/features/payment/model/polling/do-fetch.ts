@@ -1,15 +1,23 @@
 import type { MutableRefObject, Dispatch } from 'react'
+import { isTxLinkedToOtherInvoice, useTrackedInvoiceStore } from '@/entities/invoice'
 import { matchTransfer } from '../../lib/match-transfer'
 import type { TransferResult } from '../../lib/match-transfer'
 import { getLookbackDays } from '@/entities/network'
 import { MAX_CONSECUTIVE_429 } from './constants'
 import type { Action } from './reducer'
 
+/** Drops transfers that already settle another invoice, so the search can continue. */
+function unclaimed(transfers: TransferResult[], contentHash: string): TransferResult[] {
+  const { invoices } = useTrackedInvoiceStore.getState()
+  return transfers.filter((t) => !isTxLinkedToOtherInvoice(invoices, t.hash, contentHash))
+}
+
 // ---------------------------------------------------------------------------
 // Fetch one batch of transfers
 // ---------------------------------------------------------------------------
 
 export interface DoFetchParams {
+  contentHash: string
   toAddress: string
   chainId: number
   category: 'external' | 'erc20'
@@ -33,7 +41,7 @@ export function createDoFetch(
   dispatch: Dispatch<Action>,
   flushStop: (isError?: boolean, errorMsg?: string) => void,
 ): () => Promise<TransferResult | null> {
-  const { toAddress, chainId, category, issuedAt, contractAddress, exactTotal } = params
+  const { contentHash, toAddress, chainId, category, issuedAt, contractAddress, exactTotal } = params
   const { abortRef, consec429Ref } = refs
 
   return async (): Promise<TransferResult | null> => {
@@ -75,7 +83,8 @@ export function createDoFetch(
       }
 
       const data = (await res.json()) as { transfers: TransferResult[] }
-      const matched = matchTransfer(data.transfers, exactTotal, contractAddress)
+      const candidates = unclaimed(data.transfers, contentHash)
+      const matched = matchTransfer(candidates, exactTotal, issuedAt, contractAddress)
       dispatch({ type: 'SET_LOADING', payload: false })
       return matched
     } catch (err) {

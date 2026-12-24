@@ -40,7 +40,7 @@ const { mockSetTxHash, mockSetError } = vi.hoisted(() => ({
   mockSetError: vi.fn(),
 }))
 
-vi.mock('@/entities/invoice', () => {
+vi.mock('@/entities/invoice', async () => {
   const store = {
     setTxHash: mockSetTxHash,
     setError: mockSetError,
@@ -54,7 +54,10 @@ vi.mock('@/entities/invoice', () => {
     hasHydrated: () => true,
     onFinishHydration: vi.fn(),
   }
-  return { useTrackedInvoiceStore: hook }
+  return {
+    ...(await vi.importActual('@/entities/invoice/lib/tx-link')),
+    useTrackedInvoiceStore: hook,
+  }
 })
 
 // ---------------------------------------------------------------------------

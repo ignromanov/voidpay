@@ -2,7 +2,7 @@ import { useState, useCallback } from 'react'
 import { isAddressEqual } from 'viem'
 import type { Address } from 'viem'
 import { usePublicClient } from 'wagmi'
-import { useTrackedInvoiceStore } from '@/entities/invoice'
+import { useTrackedInvoiceStore, isTxLinkedToOtherInvoice } from '@/entities/invoice'
 import { verifyNativeReceipt, verifyErc20Receipt } from '../lib/verify-receipt'
 
 export interface UseManualVerifyParams {
@@ -58,10 +58,8 @@ export function useManualVerify({
     }
 
     // W3-006: uniqueness check — reject if linked to a different invoice
-    const alreadyLinked = useTrackedInvoiceStore.getState().invoices.some(
-      (inv) => inv.txHash === txHash && inv.contentHash !== contentHash,
-    )
-    if (alreadyLinked) {
+    const { invoices } = useTrackedInvoiceStore.getState()
+    if (isTxLinkedToOtherInvoice(invoices, txHash, contentHash)) {
       setError('Transaction hash is already linked to another invoice')
       return
     }

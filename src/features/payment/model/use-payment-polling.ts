@@ -99,12 +99,12 @@ export function usePaymentPolling(params: UsePaymentPollingParams): UsePaymentPo
   // ---- doFetch (memoised factory) ----
   const doFetch = useMemo(
     () => createDoFetch(
-      { toAddress, chainId, category, issuedAt, ...(contractAddress ? { contractAddress } : {}), exactTotal },
+      { contentHash, toAddress, chainId, category, issuedAt, ...(contractAddress ? { contractAddress } : {}), exactTotal },
       { abortRef, consec429Ref },
       dispatch,
       flushStop,
     ),
-    [toAddress, chainId, category, issuedAt, contractAddress, exactTotal, flushStop],
+    [contentHash, toAddress, chainId, category, issuedAt, contractAddress, exactTotal, flushStop],
   )
 
   // ---- Loop assignments (updated every render via .current) ----
