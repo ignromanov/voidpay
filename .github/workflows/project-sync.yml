@@ -60,9 +60,9 @@ jobs:
           # Advisor
           case ",$LABELS," in
             *,advisor:kai-cto,*) edit "PVTSSF_lAHOADCDMs4BSDpYzhAtEPg" "991535fa" ;;
-            *,advisor:nexus,*)  edit "PVTSSF_lAHOADCDMs4BSDpYzhAtEPg" "0a0f9602" ;;
-            *,advisor:spark,*)  edit "PVTSSF_lAHOADCDMs4BSDpYzhAtEPg" "146d62f8" ;;
-            *,advisor:shade,*)  edit "PVTSSF_lAHOADCDMs4BSDpYzhAtEPg" "c58cdf97" ;;
+            *,advisor:nexus-ceo,*) edit "PVTSSF_lAHOADCDMs4BSDpYzhAtEPg" "0a0f9602" ;;
+            *,advisor:spark-cmo,*) edit "PVTSSF_lAHOADCDMs4BSDpYzhAtEPg" "146d62f8" ;;
+            *,advisor:shade-ciso,*) edit "PVTSSF_lAHOADCDMs4BSDpYzhAtEPg" "c58cdf97" ;;
             *,advisor:quorum,*) edit "PVTSSF_lAHOADCDMs4BSDpYzhAtEPg" "fb9f1e5d" ;;
           esac
 
