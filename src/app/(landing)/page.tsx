@@ -94,7 +94,7 @@ export const metadata: Metadata = {
     card: 'summary_large_image',
     title: 'Crypto Invoices in 30 Seconds - No KYC Required',
     description:
-      'Stateless invoicing for freelancers & DAOs. Generate a link, share it, get paid. Zero backend, zero tracking.',
+      'Stateless invoicing for freelancers & DAOs. Generate a link, share it, get paid. Zero backend, no KYC.',
     images: defaultOgImages().twitter,
   },
   robots: {

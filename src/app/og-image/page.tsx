@@ -95,7 +95,7 @@ function BrandingOG() {
         <div className="flex flex-col gap-2.5">
           {[
             'All data lives in the URL',
-            'No signup. No tracking.',
+            'No signup. No KYC.',
             'Works even if we shut down',
           ].map((text) => (
             <div key={text} className="flex items-center gap-2.5">
