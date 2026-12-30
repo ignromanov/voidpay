@@ -66,7 +66,7 @@ export interface DraftSlice {
 
   /**
    * Replace the entire draft with external data (hash decode, template load).
-   * Atomic: creates clean draft, converts items, strips computed `total`.
+   * Atomic: creates clean draft, converts items, strips computed `total` and `magicDust`.
    */
   replaceDraft: (data: PartialInvoice) => void
 
@@ -294,6 +294,8 @@ export const createDraftSlice: StateCreator<CreatorStore, [], [], DraftSlice> = 
         data: {
           ...data,
           total: undefined,
+          // Belongs to the total it was added to; a new link gets its own
+          magicDust: undefined,
         },
       },
       lineItems,

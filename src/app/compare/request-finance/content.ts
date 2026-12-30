@@ -2,15 +2,16 @@
  * VoidPay vs Request Finance — Comparison page content
  * Feature: 040-competitor-comparison
  * Data source: .ai/knowledge/research/2026-04-08-request-finance-deep-analysis.md
- * Last verified: April 2026
+ * Request Finance plans, fees and KYB: its pricing page as of October 2026.
+ * Cards: its help center as of November 2026. Everything else: April 2026.
  */
 
 export const compareContent = {
   meta: {
     title: 'VoidPay vs Request Finance — Honest Comparison | 2026',
     description:
-      'Detailed comparison of VoidPay and Request Finance for crypto invoicing. Pricing, privacy, setup time, features — side by side. Updated April 2026.',
-    lastVerified: 'April 2026',
+      'Detailed comparison of VoidPay and Request Finance for crypto invoicing. Pricing, privacy, setup time, features — side by side. Prices as of October 2026.',
+    lastVerified: 'October 2026 (Request Finance prices), April 2026 (the rest)',
   },
 
   tldr: {
@@ -21,16 +22,16 @@ export const compareContent = {
   },
 
   quickComparison: [
-    { feature: 'Price', voidpay: 'Free forever', requestFinance: 'From $250/mo (annual)' },
-    { feature: 'Signup', voidpay: 'None', requestFinance: 'Required + KYB/KYC' },
+    { feature: 'Price', voidpay: 'Free forever', requestFinance: 'Free plan, paid from $50/mo' },
+    { feature: 'Signup', voidpay: 'None', requestFinance: 'Required, KYB for payouts' },
     { feature: 'Data storage', voidpay: 'URL only (zero-backend)', requestFinance: 'Centralized servers' },
     { feature: 'Time to first invoice', voidpay: '30 seconds', requestFinance: '5+ minutes (days with KYB)' },
-    { feature: 'Transaction fees', voidpay: 'Gas only', requestFinance: '0.95–1.5% (crypto-to-fiat)' },
+    { feature: 'Transaction fees', voidpay: 'Gas only', requestFinance: '0.5–1% + $10–30 (crypto-to-fiat)' },
     { feature: 'Privacy', voidpay: 'Structural — no data to leak', requestFinance: 'Collects KYB docs, IDs, financial data' },
     { feature: 'Works if service shuts down', voidpay: 'Yes — URL is self-contained', requestFinance: 'No — invoices depend on hosted platform' },
     { feature: 'Accounting integrations', voidpay: 'None (by design)', requestFinance: 'Xero, QuickBooks' },
     { feature: 'Batch payroll', voidpay: 'No', requestFinance: 'Yes (CSV upload)' },
-    { feature: 'Corporate cards', voidpay: 'No', requestFinance: 'Coming soon (early 2026)' },
+    { feature: 'Corporate cards', voidpay: 'No', requestFinance: 'Coming soon' },
     { feature: 'Supported networks', voidpay: 'ETH, Base, ARB, OP, Polygon', requestFinance: '20+ networks' },
   ],
 
@@ -43,10 +44,10 @@ export const compareContent = {
         details: 'This is possible because VoidPay has no backend infrastructure to maintain. The invoice URL is the product.',
       },
       requestFinance: {
-        summary: 'Request Finance charges subscription fees starting at $250/month (billed annually), with additional transaction fees for certain payment rails.',
-        details: 'Stablecoin payouts are fee-free, but crypto-to-fiat payments incur 0.95–1.5% fees depending on plan tier. USD payouts have tiered volume fees (0.20–0.30%) plus banking rail charges ($10–30). A 30-day free trial is available.',
+        summary: 'Request Finance has a free plan for invoicing. Payouts, payroll and a business account start at $50/month (Starter), then $300 (Growth) and $600 (Pro), with additional fees for certain payment rails.',
+        details: 'Stablecoin payouts are fee-free. Crypto-to-fiat payments cost 1% on Starter or 0.5% on higher plans, plus $10 per local or $30 per SWIFT transfer. Paid plans have a 30-day free trial.',
       },
-      bottomLine: 'For a freelancer or small DAO, VoidPay costs $0/year. Request Finance costs $3,000–20,000/year before transaction fees.',
+      bottomLine: 'If you only send crypto invoices, both can cost you nothing. The difference is the account: Request Finance needs one, VoidPay does not. Payouts and accounting on Request Finance cost $600–7,200/year at monthly prices, before transaction fees.',
     },
     {
       id: 'privacy',
@@ -126,5 +127,5 @@ export const compareContent = {
   },
 
   disclaimer:
-    'This comparison is based on publicly available documentation, pricing pages, and review platforms as of April 2026. We strive for accuracy but features and pricing may change. If you spot an error, please open an issue on GitHub.',
+    'This comparison is based on publicly available documentation, pricing pages, and review platforms: Request Finance prices as of October 2026, the rest as of April 2026. We strive for accuracy but features and pricing may change. If you spot an error, please open an issue on GitHub.',
 } as const

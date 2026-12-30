@@ -74,7 +74,7 @@ const faqSchema = {
       name: 'Is VoidPay free compared to Request Finance?',
       acceptedAnswer: {
         '@type': 'Answer',
-        text: 'Yes. VoidPay is completely free — no subscription, no transaction fees, no hidden costs. Request Finance starts at $250/month billed annually.',
+        text: 'Yes. VoidPay is completely free — no subscription, no transaction fees, no hidden costs. Request Finance also has a free plan for invoicing, but it needs an account; payouts, payroll and a business account start at $50/month.',
       },
     },
     {
@@ -82,7 +82,7 @@ const faqSchema = {
       name: 'Does VoidPay require signup like Request Finance?',
       acceptedAnswer: {
         '@type': 'Answer',
-        text: 'No. VoidPay requires zero signup. Open the site, fill in invoice details, get a shareable link in 30 seconds. Request Finance requires account creation and KYB/KYC verification.',
+        text: 'No. VoidPay requires zero signup. Open the site, fill in invoice details, get a shareable link in 30 seconds. Request Finance requires an account, and KYB verification for payouts and business accounts.',
       },
     },
     {

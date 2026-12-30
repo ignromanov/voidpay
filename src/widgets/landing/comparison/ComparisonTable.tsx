@@ -10,9 +10,10 @@ import { CheckIcon, XIcon, MinusIcon } from '@/shared/ui/icons'
 
 import { Heading, Text } from '@/shared/ui/typography'
 
-type ComparisonValue = 'yes' | 'no' | 'partial' | string
+type ComparisonValue = 'yes' | 'no' | 'partial' | (string & {})
 
 type ComparisonRow = {
+  /** Worded so that 'yes' is always the good answer: a check never marks a drawback */
   feature: string
   voidpay: ComparisonValue
   requestNetwork: ComparisonValue
@@ -20,26 +21,31 @@ type ComparisonRow = {
   traditional: ComparisonValue
 }
 
+const PROVIDERS = [
+  { key: 'voidpay', name: 'VoidPay', className: 'font-bold text-violet-400' },
+  { key: 'requestNetwork', name: 'Request', className: 'font-medium text-zinc-400' },
+  { key: 'basenode', name: 'Basenode', className: 'font-medium text-zinc-400' },
+  { key: 'traditional', name: 'Traditional', className: 'font-medium text-zinc-400' },
+] as const
+
 /**
- * Comparison data based on market research (April 2026)
- * Sources: Request Finance docs, Basenode.io pricing, industry reports
- * Research: RF uses hybrid centralized API + on-chain (not pure IPFS); KYB/KYC required for regulated services; pricing moved to subscription model
- * Order: VoidPay → Request → Basenode → Traditional (last)
+ * Request Finance: plans and KYB rules from its pricing page, October 2026.
+ * Basenode and traditional invoicing: market research, April 2026.
  */
 const COMPARISON_DATA: ComparisonRow[] = [
   {
-    feature: 'Sign-up Required',
-    voidpay: 'no',
-    requestNetwork: 'yes',
-    basenode: 'yes',
-    traditional: 'yes',
+    feature: 'No Sign-up',
+    voidpay: 'yes',
+    requestNetwork: 'no',
+    basenode: 'no',
+    traditional: 'no',
   },
   {
-    feature: 'KYC / KYB Required',
-    voidpay: 'no',
-    requestNetwork: 'yes',
-    basenode: 'no',
-    traditional: 'yes',
+    feature: 'No KYC / KYB',
+    voidpay: 'yes',
+    requestNetwork: 'partial',
+    basenode: 'yes',
+    traditional: 'no',
   },
   {
     feature: 'Data Storage',
@@ -51,14 +57,14 @@ const COMPARISON_DATA: ComparisonRow[] = [
   {
     feature: 'Platform Fee',
     voidpay: '$0',
-    requestNetwork: '$250+/mo',
+    requestNetwork: '$0–600/mo',
     basenode: 'Freemium',
     traditional: '~6.6%',
   },
   {
     feature: 'Free Invoices',
     voidpay: 'Unlimited',
-    requestNetwork: 'partial',
+    requestNetwork: 'Unlimited',
     basenode: '12/year',
     traditional: 'partial',
   },
@@ -77,18 +83,18 @@ const COMPARISON_DATA: ComparisonRow[] = [
     traditional: '1+ day',
   },
   {
-    feature: 'Privacy Level',
-    voidpay: 'Maximum',
-    requestNetwork: 'partial',
-    basenode: 'partial',
-    traditional: 'no',
-  },
-  {
-    feature: 'Works Offline',
-    voidpay: 'yes',
+    feature: 'Provider Can’t Read Invoices',
+    voidpay: 'Yes*',
     requestNetwork: 'no',
     basenode: 'no',
     traditional: 'no',
+  },
+  {
+    feature: 'Data Survives a Shutdown',
+    voidpay: 'yes',
+    requestNetwork: 'no',
+    basenode: 'no',
+    traditional: 'partial',
   },
   {
     feature: 'Self-Hostable',
@@ -106,35 +112,26 @@ const COMPARISON_DATA: ComparisonRow[] = [
   },
 ]
 
+const MARKS = {
+  yes: { label: 'Yes', Icon: CheckIcon, circle: 'bg-emerald-500/20', icon: 'text-emerald-400' },
+  no: { label: 'No', Icon: XIcon, circle: 'bg-red-500/20', icon: 'text-red-400' },
+  partial: { label: 'Partly', Icon: MinusIcon, circle: 'bg-amber-500/20', icon: 'text-amber-400' },
+} as const
+
+function isMark(value: ComparisonValue): value is keyof typeof MARKS {
+  return Object.hasOwn(MARKS, value)
+}
+
 function ValueCell({ value }: { value: ComparisonValue }) {
-  if (value === 'yes') {
-    return (
-      <div className="flex justify-center">
-        <div className="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-500/20">
-          <CheckIcon className="h-4 w-4 text-emerald-400" />
-        </div>
-      </div>
-    )
-  }
-  if (value === 'no') {
-    return (
-      <div className="flex justify-center">
-        <div className="flex h-6 w-6 items-center justify-center rounded-full bg-red-500/20">
-          <XIcon className="h-4 w-4 text-red-400" />
-        </div>
-      </div>
-    )
-  }
-  if (value === 'partial') {
-    return (
-      <div className="flex justify-center">
-        <div className="flex h-6 w-6 items-center justify-center rounded-full bg-yellow-500/20">
-          <MinusIcon className="h-4 w-4 text-yellow-400" />
-        </div>
-      </div>
-    )
-  }
-  return <span className="text-sm text-zinc-300">{value}</span>
+  if (!isMark(value)) return <span className="text-sm text-zinc-300">{value}</span>
+
+  const { label, Icon, circle, icon } = MARKS[value]
+  return (
+    <span className={`mx-auto flex h-6 w-6 items-center justify-center rounded-full ${circle}`}>
+      <Icon className={`h-4 w-4 ${icon}`} aria-hidden="true" />
+      <span className="sr-only">{label}</span>
+    </span>
+  )
 }
 
 export function ComparisonTable() {
@@ -154,48 +151,49 @@ export function ComparisonTable() {
         {/* Comparison table - horizontally scrollable on mobile */}
         <div className="relative">
           <div className="overflow-x-auto rounded-2xl border border-zinc-800 bg-zinc-900/30">
-            <div className="min-w-[640px]" role="table">
-              {/* Table header */}
-              <div role="row" className="grid grid-cols-5 gap-2 border-b border-zinc-800 bg-zinc-900/50 px-4 py-4 md:gap-4 md:px-6">
-                <div role="columnheader" className="text-left text-sm font-medium text-zinc-400">Feature</div>
-                <div role="columnheader" className="text-center text-sm font-bold text-violet-400">VoidPay</div>
-                <div role="columnheader" className="text-center text-sm font-medium text-zinc-400">Request</div>
-                <div role="columnheader" className="text-center text-sm font-medium text-zinc-400">Basenode</div>
-                <div role="columnheader" className="text-center text-sm font-medium text-zinc-400">Traditional</div>
-              </div>
-
-              {/* Table rows */}
-              {COMPARISON_DATA.map((row, index) => (
-                <div
-                  key={row.feature}
-                  role="row"
-                  className={`grid grid-cols-5 items-center gap-2 px-4 py-4 md:gap-4 md:px-6 ${
-                    index < COMPARISON_DATA.length - 1 ? 'border-b border-zinc-800/50' : ''
-                  }`}
-                >
-                  <div role="cell" className="text-sm font-medium text-zinc-100">{row.feature}</div>
-                  <div role="cell" className="text-center">
-                    <ValueCell value={row.voidpay} />
-                  </div>
-                  <div role="cell" className="text-center">
-                    <ValueCell value={row.requestNetwork} />
-                  </div>
-                  <div role="cell" className="text-center">
-                    <ValueCell value={row.basenode} />
-                  </div>
-                  <div role="cell" className="text-center">
-                    <ValueCell value={row.traditional} />
-                  </div>
-                </div>
-              ))}
-            </div>
+            <table className="w-full min-w-[640px] table-fixed border-collapse">
+              <caption className="sr-only">
+                VoidPay, Request Finance, Basenode and traditional invoicing compared
+              </caption>
+              <thead>
+                <tr className="border-b border-zinc-800 bg-zinc-900/50">
+                  <th scope="col" className="px-4 py-4 text-left text-sm font-medium text-zinc-400 md:px-6">
+                    Feature
+                  </th>
+                  {PROVIDERS.map(({ key, name, className }) => (
+                    <th key={key} scope="col" className={`px-2 py-4 text-center text-sm ${className}`}>
+                      {name}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {COMPARISON_DATA.map((row) => (
+                  <tr key={row.feature} className="border-b border-zinc-800/50 last:border-b-0">
+                    <th scope="row" className="px-4 py-4 text-left text-sm font-medium text-zinc-100 md:px-6">
+                      {row.feature}
+                    </th>
+                    {PROVIDERS.map(({ key }) => (
+                      <td key={key} className="px-2 py-4 text-center">
+                        <ValueCell value={row[key]} />
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
           <div className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-zinc-950 to-transparent md:hidden" aria-hidden="true" />
         </div>
 
         {/* Disclaimer */}
         <Text variant="small" className="mt-6 text-center text-zinc-400">
-          Comparison based on public documentation as of April 2026. Features may vary.
+          * If you turn on the link preview card, its details (number, amount, token, network, names,
+          due date) pass through our server.
+        </Text>
+        <Text variant="small" className="mt-2 text-center text-zinc-400">
+          Based on public documentation: Request as of October 2026, the rest as of April 2026.
+          Features may vary.
         </Text>
         <div className="mt-4 text-center">
           <Link

@@ -34,7 +34,8 @@ export const metadata: Metadata = {
   description: 'Create privacy-first crypto invoices in seconds. All data lives in the URL — no backend, no signup, no KYC. Works even if we shut down.',
   icons: {
     icon: '/favicon.svg',
-    apple: '/favicon.svg',
+    // iOS ignores SVG here
+    apple: '/apple-touch-icon.png',
   },
   openGraph: {
     title: 'VoidPay — Crypto Invoices Without the Backend. Just Share a Link.',

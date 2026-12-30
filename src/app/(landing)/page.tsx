@@ -72,6 +72,7 @@ export const metadata: Metadata = {
     'no-kyc payments',
     'permissionless invoicing',
     'ethereum invoice',
+    'base payments',
     'arbitrum payments',
     'optimism payments',
     'polygon payments',
@@ -83,7 +84,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: 'VoidPay - Create Crypto Invoices Without Signup',
     description:
-      'Privacy-first invoicing for Web3. No accounts, no servers. Your invoice = your URL. Works on Ethereum, Base, Arbitrum, Optimism.',
+      'Privacy-first invoicing for Web3. No accounts, no servers. Your invoice = your URL. Works on Ethereum, Base, Arbitrum, Optimism, Polygon.',
     url: APP_URLS.base,
     siteName: 'VoidPay',
     type: 'website',

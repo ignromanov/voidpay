@@ -51,7 +51,7 @@ interface EventProperties {
   'error-payment': { error_type: string }
   'error-generate': { error_type: 'VALIDATION' | 'URL_TOO_LARGE' }
   'error-boundary': { page: string; error_name: string; error_digest?: string }
-  'landing-cta-click': { cta_location: 'hero' | 'footer' | 'demo' }
+  'landing-cta-click': { cta_location: 'hero' | 'footer' | 'demo' | 'video' }
   'share-social': { channel: 'telegram' | 'twitter' | 'email' }
   'pdf-export': { source: 'button' | 'browser_print' }
   'history-export': { format: string }
