@@ -3,6 +3,8 @@ import { isAddressEqual } from 'viem'
 import type { Address } from 'viem'
 import { usePublicClient } from 'wagmi'
 import { useTrackedInvoiceStore, isTxLinkedToOtherInvoice } from '@/entities/invoice'
+import { isReceiptNotFound } from '@/shared/lib/web3-errors'
+import { formatErrorMessage } from '../lib/error-messages'
 import { verifyNativeReceipt, verifyErc20Receipt } from '../lib/verify-receipt'
 
 export interface UseManualVerifyParams {
@@ -21,8 +23,10 @@ export interface ManualVerifyResult {
   expectedAmount: bigint
 }
 
+export type ManualVerifyOutcome = { ok: true } | { ok: false; error: string }
+
 export interface UseManualVerifyResult {
-  verify: (txHash: string) => Promise<void>
+  verify: (txHash: string) => Promise<ManualVerifyOutcome>
   isLoading: boolean
   result?: ManualVerifyResult
   error?: string
@@ -47,26 +51,28 @@ export function useManualVerify({
 
   const setTxHash = useTrackedInvoiceStore((s) => s.setTxHash)
 
-  const verify = useCallback(async (txHash: string): Promise<void> => {
+  const verify = useCallback(async (txHash: string): Promise<ManualVerifyOutcome> => {
+    const fail = (message: string): ManualVerifyOutcome => {
+      setError(message)
+      return { ok: false, error: message }
+    }
+
     setError(undefined)
     setResult(undefined)
 
     // FR-030: format validation first — before any network call
     if (!TX_HASH_REGEX.test(txHash)) {
-      setError('Invalid transaction hash format')
-      return
+      return fail('Invalid transaction hash format')
     }
 
     // W3-006: uniqueness check — reject if linked to a different invoice
     const { invoices } = useTrackedInvoiceStore.getState()
     if (isTxLinkedToOtherInvoice(invoices, txHash, contentHash)) {
-      setError('Transaction hash is already linked to another invoice')
-      return
+      return fail('Transaction hash is already linked to another invoice')
     }
 
     if (!publicClient) {
-      setError('No wallet client available for this network')
-      return
+      return fail('No wallet client available for this network')
     }
 
     setIsLoading(true)
@@ -77,14 +83,12 @@ export function useManualVerify({
       const receipt = await publicClient.getTransactionReceipt({ hash })
 
       if (!receipt) {
-        setError('Transaction is still pending')
-        return
+        return fail('Transaction is still pending')
       }
 
       if (receipt.status === 'reverted') {
-        setError('Transaction reverted on-chain')
         setResult({ verified: false, actualAmount: 0n, expectedAmount: exactTotal })
-        return
+        return fail('Transaction reverted on-chain')
       }
 
       let verifyResult: { verified: boolean; actualAmount: bigint; expectedAmount: bigint; error?: string }
@@ -105,8 +109,7 @@ export function useManualVerify({
         const tx = await publicClient.getTransaction({ hash })
 
         if (!tx.to || !isAddressEqual(tx.to as Address, recipient as Address)) {
-          setError('Transaction recipient address does not match invoice recipient')
-          return
+          return fail('Transaction recipient address does not match invoice recipient')
         }
 
         verifyResult = verifyNativeReceipt({ value: tx.value, to: tx.to ?? undefined, status: receipt.status }, recipient, exactTotal, decimals, tokenSymbol ?? 'ETH')
@@ -120,11 +123,24 @@ export function useManualVerify({
 
       setResult(finalResult)
 
-      if (verifyResult.verified) {
+      if (!verifyResult.verified) {
+        return fail(verifyResult.error ?? "Transaction amount doesn't match the expected total")
+      }
+
+      // Re-read after the awaits: discovery may have validated a payment, or another invoice taken this tx.
+      const { invoices: latest } = useTrackedInvoiceStore.getState()
+      if (isTxLinkedToOtherInvoice(latest, hash, contentHash)) {
+        return fail('Transaction hash is already linked to another invoice')
+      }
+      if (!latest.find((inv) => inv.contentHash === contentHash)?.txHashValidated) {
         setTxHash(contentHash, hash, false)
       }
+      return { ok: true }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Verification failed')
+      if (isReceiptNotFound(err)) {
+        return fail('Transaction not found on the invoice network, or still pending. Check the hash, or try again once it is mined.')
+      }
+      return fail(formatErrorMessage('RPC_ERROR'))
     } finally {
       setIsLoading(false)
     }

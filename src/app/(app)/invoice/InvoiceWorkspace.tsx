@@ -24,6 +24,11 @@ const InvoiceVerifier = dynamic(
   { ssr: false },
 )
 
+const ManualTxVerifier = dynamic(
+  () => import('./ManualTxVerifier').then((m) => ({ default: m.ManualTxVerifier })),
+  { ssr: false },
+)
+
 const InvoicePreviewModal = dynamic(
   () => import('@/widgets/invoice-paper').then((m) => ({ default: m.InvoicePreviewModal })),
   { ssr: false },
@@ -87,6 +92,7 @@ function InvoiceWorkspaceReady({ invoice, view }: InvoiceWorkspaceReadyProps) {
   const {
     panelStatus, dismissError, txHash, confirmations, storedError,
     finalized, exactTotal, polling, verifyTxHash, isSyncing, contentHash,
+    manualTxHash, onManualVerifySettled,
   } = view
 
   const searchParams = useSearchParams()
@@ -98,7 +104,10 @@ function InvoiceWorkspaceReady({ invoice, view }: InvoiceWorkspaceReadyProps) {
   const updatePreferences = useCreatorStore((s) => s.updatePreferences)
 
   const networkId = invoice.networkId
-  const isPaid = panelStatus === 'paid' || panelStatus === 'confirming'
+  const isPaid = panelStatus === 'paid'
+  // A linked but unvalidated tx is shown as unverified, never as paid
+  const hasLinkedTx = isPaid || panelStatus === 'confirming'
+  const linkedPaperStatus = isPaid ? 'paid' as const : 'pending' as const
   const invoiceStatus = panelStatus === 'overdue' ? 'overdue' as const : 'pending' as const
   const isNotYetPayable = invoice.issuedAt > nowUnix()
   const [payUrl] = useState(() => `/pay${typeof window !== 'undefined' ? window.location.hash : ''}`)
@@ -140,6 +149,16 @@ function InvoiceWorkspaceReady({ invoice, view }: InvoiceWorkspaceReadyProps) {
         />
       )}
 
+      {manualTxHash && (
+        <ManualTxVerifier
+          invoice={invoice}
+          contentHash={contentHash}
+          txHash={manualTxHash}
+          exactTotal={exactTotal}
+          onSettled={onManualVerifySettled}
+        />
+      )}
+
       <div className="relative z-10 h-full w-full" data-network={networkId}>
         <StatusBadge status={panelStatus} isSyncing={isSyncing} />
 
@@ -154,8 +173,8 @@ function InvoiceWorkspaceReady({ invoice, view }: InvoiceWorkspaceReadyProps) {
             onClick={() => setIsPreviewOpen(true)}
             showExpandOverlay
           >
-            {isPaid && txHash ? (
-              <InvoicePaper data={invoice} status="paid" txHash={txHash} />
+            {hasLinkedTx && txHash ? (
+              <InvoicePaper data={invoice} status={linkedPaperStatus} txHash={txHash} txHashValidated={isPaid} />
             ) : (
               <InvoicePaper data={invoice} status={invoiceStatus} />
             )}
@@ -176,7 +195,7 @@ function InvoiceWorkspaceReady({ invoice, view }: InvoiceWorkspaceReadyProps) {
                 exit={{ opacity: 0, y: 20 }}
                 className="relative w-full"
               >
-                {isPaid && txHash ? (
+                {hasLinkedTx && txHash ? (
                   <PaymentPanel
                     invoice={invoice}
                     contentHash={contentHash}
@@ -185,6 +204,8 @@ function InvoiceWorkspaceReady({ invoice, view }: InvoiceWorkspaceReadyProps) {
                     source="created"
                     {...(confirmations ? { confirmations } : {})}
                     finalized={finalized}
+                    {...(storedError ? { error: storedError } : {})}
+                    onDismissError={dismissError}
                     pollingMode={polling.mode}
                     onShareOpen={() => handleShareOpenChange(true)}
                     onMinimize={() => setIsMinimized(true)}
@@ -200,6 +221,7 @@ function InvoiceWorkspaceReady({ invoice, view }: InvoiceWorkspaceReadyProps) {
                     onDismissError={dismissError}
                     pollingMode={polling.mode}
                     onVerifyTxHash={verifyTxHash}
+                    isVerifyingTxHash={manualTxHash !== null}
                     onCheckPayment={polling.startManualCheck}
                     {...(polling.cooldownUntil !== undefined && { cooldownUntil: polling.cooldownUntil })}
                     onStopPolling={polling.stop}
@@ -239,11 +261,12 @@ function InvoiceWorkspaceReady({ invoice, view }: InvoiceWorkspaceReadyProps) {
         />
       )}
 
-      {isPreviewOpen && (isPaid && txHash ? (
+      {isPreviewOpen && (hasLinkedTx && txHash ? (
         <InvoicePreviewModal
           data={invoice}
-          status="paid"
+          status={linkedPaperStatus}
           txHash={txHash}
+          txHashValidated={isPaid}
           open={isPreviewOpen}
           onOpenChange={setIsPreviewOpen}
         />

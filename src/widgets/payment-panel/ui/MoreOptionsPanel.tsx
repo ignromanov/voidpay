@@ -10,6 +10,13 @@ interface MoreOptionsPanelProps {
   onStartWatching?: (() => void) | undefined
   onStopWatching?: (() => void) | undefined
   onVerifyTxHash?: ((args: { txHash: string }) => void) | undefined
+  isVerifyingTxHash?: boolean | undefined
+}
+
+function txHashHint(input: string, isValid: boolean, isVerifying: boolean): string {
+  if (isVerifying) return 'Checking the transaction on-chain...'
+  if (input.length > 0 && !isValid) return 'Enter a valid 66-character transaction hash (0x...)'
+  return 'Paste a transaction hash to verify payment manually'
 }
 
 export function MoreOptionsPanel({
@@ -17,6 +24,7 @@ export function MoreOptionsPanel({
   onStartWatching,
   onStopWatching,
   onVerifyTxHash,
+  isVerifyingTxHash = false,
 }: MoreOptionsPanelProps) {
   const [txHashInput, setTxHashInput] = useState('')
   const txHashValid = /^0x[0-9a-fA-F]{64}$/.test(txHashInput)
@@ -69,7 +77,7 @@ export function MoreOptionsPanel({
               variant="outline"
               size="sm"
               className="shrink-0 h-[44px] w-[44px] border-zinc-700 text-violet-400 hover:text-white hover:border-violet-500/50 hover:bg-violet-500/10 disabled:opacity-40 disabled:text-zinc-600"
-              disabled={!txHashValid}
+              disabled={!txHashValid || isVerifyingTxHash}
               onClick={() => {
                 track(AnalyticsEvent.PAY_VERIFY, { method: 'tx-hash' })
                 onVerifyTxHash({ txHash: txHashInput })
@@ -80,10 +88,8 @@ export function MoreOptionsPanel({
               <SearchIcon size={16} />
             </Button>
           </div>
-          <p id="txhash-hint" className="text-[10px] text-zinc-400">
-            {txHashInput.length > 0 && !txHashValid
-              ? 'Enter a valid 66-character transaction hash (0x...)'
-              : 'Paste a transaction hash to verify payment manually'}
+          <p id="txhash-hint" role="status" className="text-[10px] text-zinc-400">
+            {txHashHint(txHashInput, txHashValid, isVerifyingTxHash)}
           </p>
         </div>
       )}

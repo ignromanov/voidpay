@@ -25,6 +25,9 @@ export { useFinalizationTracker } from './model/use-finalization-tracker'
 export { usePaymentPolling, __resetPollingCounters } from './model/use-payment-polling'
 export type { PollingMode, PollingState, UsePaymentPollingResult } from './model/use-payment-polling'
 export { useManualVerify } from './model/use-manual-verify'
+export type { ManualVerifyOutcome } from './model/use-manual-verify'
+export { ManualVerifyEffect } from './ui/ManualVerifyEffect'
+export type { ManualVerifyEffectProps } from './ui/ManualVerifyEffect'
 export { useBatchCheck } from './model/use-batch-check'
 export type {
   DecodedBatchInvoice,

@@ -9,7 +9,7 @@
  * - Amount computation via computeAmounts (entities/invoice)
  * - Payment discovery polling via usePaymentPolling (features/payment)
  * - Syncing indicator with 600ms minimum display
- * - Manual txHash escape hatch
+ * - Manual txHash escape hatch (the page mounts the on-chain check while manualTxHash is set)
  *
  * NOT included (page-specific side effects):
  * - Network theme sync — lifted to page components
@@ -21,7 +21,7 @@ import { useHashFragment } from '@/shared/lib/hooks'
 import { parseInvoiceHash, mapParseErrorToDecodeType } from '@/features/invoice-codec'
 import { track, AnalyticsEvent, getReferrerDomain } from '@/features/analytics'
 import { usePaymentPolling } from '@/features/payment'
-import type { UsePaymentPollingResult } from '@/features/payment'
+import type { ManualVerifyOutcome, UsePaymentPollingResult } from '@/features/payment'
 import {
   useTrackedInvoiceStore,
   computeInvoiceStatus,
@@ -66,6 +66,9 @@ export interface InvoiceViewState {
   subtotal: string
   polling: UsePaymentPollingResult
   verifyTxHash: (args: { txHash: string }) => void
+  /** User-entered hash being checked on-chain; not linked to the invoice yet */
+  manualTxHash: string | null
+  onManualVerifySettled: (contentHash: string, outcome: ManualVerifyOutcome) => void
   dismissError: () => void
   isSyncing: boolean
 }
@@ -74,12 +77,12 @@ export function useInvoiceView({ source }: UseInvoiceViewOptions): InvoiceViewSt
   const hash = useHashFragment()
   const trackView = useTrackedInvoiceStore((s) => s.trackView)
   const setError = useTrackedInvoiceStore((s) => s.setError)
-  const setTxHash = useTrackedInvoiceStore((s) => s.setTxHash)
 
   const [isHydrated, setIsHydrated] = useState(false)
   const [invoice, setInvoice] = useState<Invoice | null>(null)
   const [contentHash, setContentHash] = useState<string>('')
   const [errorType, setErrorType] = useState<DecodeErrorType | null>(null)
+  const [manualTxHash, setManualTxHash] = useState<string | null>(null)
 
   const tracked = useTrackedInvoiceStore((s) =>
     contentHash ? s.invoices.find((inv) => inv.contentHash === contentHash) : undefined
@@ -150,6 +153,7 @@ export function useInvoiceView({ source }: UseInvoiceViewOptions): InvoiceViewSt
       return
     }
 
+    setManualTxHash(null)
     let cancelled = false
     void (async () => {
       const result = await parseInvoiceHash(hash)
@@ -196,7 +200,8 @@ export function useInvoiceView({ source }: UseInvoiceViewOptions): InvoiceViewSt
     if (contentHash) setError(contentHash, null)
   }, [contentHash, setError])
 
-  // Manual txHash escape hatch
+  // Manual txHash escape hatch: only requests a check. useManualVerify links the hash
+  // after the receipt, recipient and exact amount pass.
   const verifyTxHash = useCallback(({ txHash: hash }: { txHash: string }) => {
     if (!contentHash || !/^0x[a-fA-F0-9]{64}$/.test(hash)) return
 
@@ -214,8 +219,14 @@ export function useInvoiceView({ source }: UseInvoiceViewOptions): InvoiceViewSt
       return
     }
 
-    setTxHash(contentHash, hash as `0x${string}`, false)
-  }, [contentHash, setTxHash])
+    setError(contentHash, null)
+    setManualTxHash(hash)
+  }, [contentHash, setError])
+
+  const onManualVerifySettled = useCallback((checkedContentHash: string, outcome: ManualVerifyOutcome) => {
+    setManualTxHash(null)
+    if (!outcome.ok) setError(checkedContentHash, outcome.error)
+  }, [setError])
 
   const isLoading = !invoice && !errorType
 
@@ -234,6 +245,8 @@ export function useInvoiceView({ source }: UseInvoiceViewOptions): InvoiceViewSt
     subtotal: amounts.subtotal,
     polling,
     verifyTxHash,
+    manualTxHash,
+    onManualVerifySettled,
     dismissError,
     isSyncing,
   }

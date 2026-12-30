@@ -45,6 +45,7 @@ export function usePaymentVerification({
   const setValidated = useTrackedInvoiceStore((s) => s.setValidated)
   const setStoreError = useTrackedInvoiceStore((s) => s.setError)
   const setConfirmations = useTrackedInvoiceStore((s) => s.setConfirmations)
+  const resetPaymentState = useTrackedInvoiceStore((s) => s.resetPaymentState)
 
   const publicClient = usePublicClient({ chainId })
 
@@ -172,9 +173,14 @@ export function usePaymentVerification({
     // result.error is already a user-facing message produced by verifyErc20Receipt /
     // verifyNativeReceipt — not raw viem output. Safe to write directly to the store.
     const errorMsg = result.error ?? "Transaction amount doesn't match the expected total"
-    setStoreErrorRef.current(contentHash, errorMsg)
+    // The transaction itself is wrong, so unlink it: a kept txHash would hold the invoice in
+    // 'confirming' with no way to retry. RPC failures don't come through here and keep the link.
+    // Skip if the store already moved to another tx (e.g. a wallet speed-up).
+    const linked = useTrackedInvoiceStore.getState().getInvoice(contentHash)?.txHash
+    if (linked?.toLowerCase() === txHash.toLowerCase()) resetPaymentState(contentHash)
+    setStoreErrorRef.current(contentHash, `${errorMsg.replace(/\.$/, '')}. Check the transaction before paying again.`)
     setVerifyError(errorMsg)
-  }, [contentHash])
+  }, [contentHash, txHash, resetPaymentState])
 
   // Phase 1a: verify ERC-20 synchronously when receipt arrives
   useEffect(() => {
