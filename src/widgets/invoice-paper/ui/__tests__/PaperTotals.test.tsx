@@ -38,6 +38,7 @@ describe('PaperTotals', () => {
   const baseProps = {
     totals: mockTotals,
     currency: 'USDC',
+    tokenAddress: '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48',
     networkId: 1,
     senderAddress: '0x1234567890abcdef1234567890abcdef12345678',
   }

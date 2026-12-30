@@ -16,6 +16,7 @@ const mockInvoice: Invoice = {
   dueAt: 1706745600,
   networkId: 1,
   currency: 'USDC',
+  tokenAddress: '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48',
   decimals: 6,
   from: {
     name: 'Sender',
@@ -903,7 +904,9 @@ describe('PaymentPanel', () => {
     afterEach(() => { mockUseIsMobile.mockReturnValue(false) })
 
     it('renders WalletDeepLinkButtons in pending state on mobile', () => {
-      render(<PaymentPanel invoice={mockInvoice} contentHash="test-content-hash" status="pending" />)
+      const { tokenAddress: _omitted, ...withoutToken } = mockInvoice
+      const nativeInvoice = { ...withoutToken, currency: 'ETH', decimals: 18 }
+      render(<PaymentPanel invoice={nativeInvoice} contentHash="test-content-hash" status="pending" />)
       expect(screen.getByRole('link', { name: /metamask/i })).toBeInTheDocument()
       expect(screen.getByRole('link', { name: /use a different wallet/i })).toBeInTheDocument()
     })
@@ -1024,6 +1027,31 @@ describe('PaymentPanel', () => {
       )
       const warning = screen.getByTestId('unverified-token-warning')
       expect(warning).toHaveAttribute('role', 'alert')
+    })
+
+    it('says what is really sent when a native invoice is labeled as a token', () => {
+      const { tokenAddress: _omitted, ...withoutToken } = mockInvoice
+      render(
+        <PaymentPanel
+          invoice={{ ...withoutToken, decimals: 18, total: '1000000000000000000000', magicDust: '0' }}
+          contentHash="test-content-hash"
+          status="pending"
+        />
+      )
+      const warning = screen.getByTestId('unverified-token-warning')
+      expect(warning).toHaveTextContent('Paying it sends 1,000.00 ETH on Ethereum, not USDC')
+    })
+
+    it('does not render unverified-token-warning for a legacy Polygon MATIC invoice', () => {
+      const { tokenAddress: _omitted, ...withoutToken } = mockInvoice
+      render(
+        <PaymentPanel
+          invoice={{ ...withoutToken, networkId: 137, currency: 'MATIC', decimals: 18 }}
+          contentHash="test-content-hash"
+          status="pending"
+        />
+      )
+      expect(screen.queryByTestId('unverified-token-warning')).not.toBeInTheDocument()
     })
 
     it('does not render unverified-token-warning for verified tokenAddress', () => {

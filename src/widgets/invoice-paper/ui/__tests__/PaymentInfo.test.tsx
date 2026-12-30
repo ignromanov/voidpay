@@ -35,7 +35,22 @@ describe('PaymentInfo', () => {
   const defaultProps = {
     networkId: 1,
     currency: 'USDC',
+    tokenAddress: '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48',
   }
+
+  describe('Unverified token badge', () => {
+    const badge = () => screen.queryByTestId('paper-unverified-token')
+
+    it.each([
+      ['a token name without a contract', { currency: 'USDC', tokenAddress: undefined }, true],
+      ['the native coin', { currency: 'ETH', tokenAddress: undefined, decimals: 18 }, false],
+      ['the native coin with wrong decimals', { currency: 'ETH', tokenAddress: undefined, decimals: 6 }, true],
+      ['a draft whose token is not chosen yet', { currency: 'USDC', tokenAddress: undefined, status: 'draft' }, false],
+    ] as const)('for %s', (_label, props, shown) => {
+      render(<PaymentInfo {...defaultProps} {...props} />)
+      expect(badge() !== null).toBe(shown)
+    })
+  })
 
   describe('Basic rendering', () => {
     it('renders payment info header', () => {

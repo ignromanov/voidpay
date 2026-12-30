@@ -267,6 +267,49 @@ export const NETWORK_TOKENS: Record<number, TokenInfo[]> = {
 }
 
 /**
+ * Well-known tokens that are not offered in the form but must not look unverified on /pay.
+ * Same addresses as TOKEN_DICT in the codec, each checked against its EIP-55 checksum.
+ *
+ * WBTC on Base is left out on purpose: the frozen v1 dictionary (code 44) holds
+ * 0x…c0ed47230d2b9c, which is not the real contract 0x…c0db47230d2b9c.
+ */
+const RECOGNIZED_TOKENS: Record<number, Pick<TokenInfo, 'symbol' | 'address' | 'decimals'>[]> = {
+  1: [
+    { symbol: 'WETH', address: '0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2', decimals: 18 },
+    { symbol: 'WBTC', address: '0x2260fac5e5542a773aa44fbcfedf7c193bc2c599', decimals: 8 },
+    { symbol: 'EURC', address: '0x1abaea1f7c830bd89acc67ec4af516284b1bc33c', decimals: 6 },
+  ],
+  42161: [
+    { symbol: 'WETH', address: '0x82af49447d8a07e3bd95bd0d56f35241523fbab1', decimals: 18 },
+    { symbol: 'DAI', address: '0xda10009cbd5d07dd0cecc66161fc93d7c9000da1', decimals: 18 },
+    { symbol: 'WBTC', address: '0x2f2a2543b76a4166549f7aab2e75bef0aefc5b0f', decimals: 8 },
+  ],
+  10: [
+    { symbol: 'WETH', address: '0x4200000000000000000000000000000000000006', decimals: 18 },
+    { symbol: 'DAI', address: '0xda10009cbd5d07dd0cecc66161fc93d7c9000da1', decimals: 18 },
+    { symbol: 'WBTC', address: '0x68f180fcce6836688e9084f035309e29bf0a2095', decimals: 8 },
+  ],
+  137: [
+    { symbol: 'WETH', address: '0x7ceb23fd6bc0add59e62ac25578270cff1b9f619', decimals: 18 },
+    { symbol: 'DAI', address: '0x8f3cf7ad23cd3cadbd9735aff958023239c6a063', decimals: 18 },
+    { symbol: 'WBTC', address: '0x1bfd67037b42cf73acf2047067bd4f2c47d9bfd6', decimals: 8 },
+  ],
+  8453: [
+    { symbol: 'WETH', address: '0x4200000000000000000000000000000000000006', decimals: 18 },
+    { symbol: 'DAI', address: '0x50c5725949a6f0c72e6c4a641f24049a917db0cb', decimals: 18 },
+    { symbol: 'EURC', address: '0x60a3e35cc302bfa44cb288bc5a4f316fdb1adb42', decimals: 6 },
+  ],
+}
+
+/** Polygon renamed its native coin; invoices issued before that say MATIC */
+const FORMER_NATIVE_SYMBOLS: Record<number, string> = { 137: 'MATIC', 80002: 'MATIC' }
+
+/** The network's own coin (ETH, POL) */
+export function getNativeToken(chainId: number): TokenInfo | undefined {
+  return NETWORK_TOKENS[chainId]?.find((t) => t.address === null)
+}
+
+/**
  * Find a token by symbol on a specific network.
  * Returns undefined if not found.
  */
@@ -275,7 +318,9 @@ export function findTokenForNetwork(chainId: number, symbol: string): TokenInfo 
 }
 
 /**
- * Check whether an invoice's token contract matches a curated token entry on the given chain.
+ * Check whether an invoice's token matches a curated entry on the given chain.
+ * Without a contract address the invoice is paid in the native coin, so its symbol and
+ * decimals must be the native ones: "USDC" with no address is a request for ETH.
  */
 export function isVerifiedToken(
   chainId: number,
@@ -283,24 +328,20 @@ export function isVerifiedToken(
   tokenAddress?: string,
   decimals?: number,
 ): boolean {
-  const tokens = NETWORK_TOKENS[chainId]
-  if (!tokens) return false
+  const wanted = symbol.toUpperCase()
 
   if (!tokenAddress) {
-    return tokens.some(
-      (t) =>
-        t.address === null &&
-        t.symbol.toUpperCase() === symbol.toUpperCase() &&
-        (decimals === undefined || t.decimals === decimals),
-    )
+    const native = getNativeToken(chainId)
+    if (!native) return false
+    const isNativeSymbol = wanted === native.symbol || wanted === FORMER_NATIVE_SYMBOLS[chainId]
+    return isNativeSymbol && (decimals === undefined || native.decimals === decimals)
   }
 
   const normalized = tokenAddress.toLowerCase()
-  return tokens.some(
+  return [...(NETWORK_TOKENS[chainId] ?? []), ...(RECOGNIZED_TOKENS[chainId] ?? [])].some(
     (t) =>
-      t.address !== null &&
-      t.address.toLowerCase() === normalized &&
-      t.symbol.toUpperCase() === symbol.toUpperCase() &&
+      t.address?.toLowerCase() === normalized &&
+      t.symbol.toUpperCase() === wanted &&
       (decimals === undefined || t.decimals === decimals),
   )
 }
