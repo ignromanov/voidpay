@@ -11,7 +11,7 @@ import { SOCIAL_URLS } from '@/shared/config'
 
 interface PanelFooterProps {
   isPending: boolean
-  isPaid: boolean
+  showTxLink: boolean
   txHash?: string | undefined
   networkId: number
   onQrOpen: () => void
@@ -19,7 +19,7 @@ interface PanelFooterProps {
   onPdfExport?: (() => void) | undefined
 }
 
-export function PanelFooter({ isPending, isPaid, txHash, networkId, onQrOpen, onShareOpen, onPdfExport }: PanelFooterProps) {
+export function PanelFooter({ isPending, showTxLink, txHash, networkId, onQrOpen, onShareOpen, onPdfExport }: PanelFooterProps) {
   return (
     <div className="px-4 pb-3">
       <div className="h-px w-full bg-gradient-to-r from-transparent via-zinc-800 to-transparent" />
@@ -68,7 +68,7 @@ export function PanelFooter({ isPending, isPaid, txHash, networkId, onQrOpen, on
         </div>
 
         <div className="flex items-center gap-1">
-          {isPaid && txHash && (
+          {showTxLink && txHash && (
             <a
               href={getExplorerUrl(networkId, txHash)}
               target="_blank"

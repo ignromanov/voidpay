@@ -158,5 +158,28 @@ describe('useInvoiceView', () => {
       expect(trackedInvoice()?.txHash).toBe(HASH)
       expect(mockToast.info).toHaveBeenCalledWith('This transaction is already linked to this invoice')
     })
+
+    it('only requests an on-chain check and leaves the invoice pending (#440)', async () => {
+      const { result } = await renderDecoded()
+      act(() => result.current.verifyTxHash({ txHash: HASH }))
+
+      expect(result.current.manualTxHash).toBe(HASH)
+      expect(trackedInvoice()?.txHash).toBeUndefined()
+      expect(result.current.panelStatus).toBe('pending')
+    })
+
+    it('surfaces a failed check and allows a retry with the same hash', async () => {
+      const { result } = await renderDecoded()
+      act(() => result.current.verifyTxHash({ txHash: HASH }))
+      act(() => result.current.onManualVerifySettled(CONTENT_HASH, { ok: false, error: 'Reverted' }))
+
+      expect(result.current.manualTxHash).toBeNull()
+      expect(result.current.storedError).toBe('Reverted')
+      expect(result.current.panelStatus).toBe('pending')
+
+      act(() => result.current.verifyTxHash({ txHash: HASH }))
+      expect(result.current.manualTxHash).toBe(HASH)
+      expect(result.current.storedError).toBeNull()
+    })
   })
 })

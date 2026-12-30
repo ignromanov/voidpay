@@ -6,6 +6,7 @@ import { STATUS_CONFIG } from './status-config'
 import { useCooldown } from '../model/use-cooldown'
 import { AmountDisplay } from './AmountDisplay'
 import { PaidConfirmation } from './PaidConfirmation'
+import { ConfirmingState } from './ConfirmingState'
 import { ExpiredState } from './ExpiredState'
 import { ActionSlot } from './ActionSlot'
 import { ErrorBanner } from './ErrorBanner'
@@ -48,6 +49,7 @@ export function PaymentPanel({
   onStartWatching,
   onStopWatching,
   onVerifyTxHash,
+  isVerifyingTxHash,
   finalized,
   reorgDetected,
   onShareOpen,
@@ -83,10 +85,10 @@ export function PaymentPanel({
 
   const config = STATUS_CONFIG[status] ?? STATUS_CONFIG.pending
   const amounts = useMemo(() => computeAmounts(invoice), [invoice])
-  const isPaid = status === 'paid' || status === 'confirming'
+  const isPaid = status === 'paid'
+  const isConfirming = status === 'confirming'
   const isExpired = status === 'overdue'
-  const isPending = !isPaid && !isExpired
-  const showPulse = status === 'confirming'
+  const isPending = !isPaid && !isConfirming && !isExpired
 
   const isWatching = pollingMode === 'watching'
   const isSearching = pollingMode === 'aggressive'
@@ -113,7 +115,7 @@ export function PaymentPanel({
         className={cn(
           'absolute top-0 left-0 right-0 h-1 bg-gradient-to-r transition-all duration-700',
           config.gradient,
-          showPulse && 'motion-safe:animate-pulse'
+          isConfirming && 'motion-safe:animate-pulse'
         )}
       />
 
@@ -208,6 +210,7 @@ export function PaymentPanel({
                   onStartWatching={onStartWatching}
                   onStopWatching={onStopWatching}
                   onVerifyTxHash={onVerifyTxHash}
+                  isVerifyingTxHash={isVerifyingTxHash}
                 />
               )}
 
@@ -215,6 +218,25 @@ export function PaymentPanel({
               {isWatching && (
                 <PollingStatus mode="watching" />
               )}
+            </motion.div>
+          )}
+
+          {/* Confirming: tx linked, not validated yet */}
+          {isConfirming && (
+            <motion.div
+              key="confirming"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.3 }}
+            >
+              <ConfirmingState
+                subtotal={amounts.subtotal}
+                decimals={invoice.decimals}
+                currency={invoice.currency}
+                networkId={invoice.networkId}
+                confirmations={confirmations}
+              />
             </motion.div>
           )}
 
@@ -293,7 +315,7 @@ export function PaymentPanel({
 
       <PanelFooter
         isPending={isPending}
-        isPaid={isPaid}
+        showTxLink={isPaid || isConfirming}
         txHash={txHash}
         networkId={invoice.networkId}
         onQrOpen={() => setQrOpen(true)}

@@ -190,11 +190,20 @@ describe('PaymentPanel', () => {
       expect(gradientBar.className).toContain('animate-pulse')
     })
 
-    it('shows PaidConfirmation', () => {
+    it('shows a distinct confirming state, never the paid one', () => {
       render(
-        <PaymentPanel invoice={mockInvoice} contentHash="test-content-hash" status="confirming" txHash="0xabc123" />
+        <PaymentPanel
+          invoice={mockInvoice}
+          contentHash="test-content-hash"
+          status="confirming"
+          txHash="0xabc123"
+          confirmations={{ current: 1, required: 12 }}
+        />
       )
-      expect(screen.getByText('Payment Successful')).toBeInTheDocument()
+      expect(screen.getByText('Confirming payment')).toBeInTheDocument()
+      expect(screen.queryByText('Payment Successful')).toBeNull()
+      expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '1')
+      expect(screen.getByRole('link', { name: /view tx/i })).toBeInTheDocument()
     })
 
     it('does not show ActionSlot when confirming', () => {
@@ -206,7 +215,7 @@ describe('PaymentPanel', () => {
       expect(screen.queryByText('Pay Now')).toBeNull()
     })
 
-    it('does not show error banner when confirming', () => {
+    it('shows the error banner when confirming, so a failed check is visible', () => {
       render(
         <PaymentPanel
           invoice={mockInvoice}
@@ -217,7 +226,7 @@ describe('PaymentPanel', () => {
           onDismissError={() => {}}
         />
       )
-      expect(screen.queryByRole('alert')).toBeNull()
+      expect(screen.getByRole('alert')).toHaveTextContent('Some error')
     })
   })
 

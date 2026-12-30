@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { renderHook, act, waitFor } from '@testing-library/react'
+import { TransactionReceiptNotFoundError } from 'viem'
 
 // ---------------------------------------------------------------------------
 // Mocks — declared before imports so vi.mock hoisting works correctly
@@ -35,7 +36,7 @@ const mockSetTxHash = vi.fn()
 const mockSetValidated = vi.fn()
 const mockSetError = vi.fn()
 const mockGetInvoice = vi.fn()
-const mockInvoices: Array<{ contentHash: string; invoiceId: string; txHash?: string }> = []
+const mockInvoices: Array<{ contentHash: string; invoiceId: string; txHash?: string; txHashValidated?: boolean }> = []
 
 vi.mock('@/entities/invoice', async () => {
   const getStore = () => ({
@@ -370,5 +371,47 @@ describe('useManualVerify', () => {
     expect(result.current.result?.verified).toBe(false)
     expect(mockSetTxHash).not.toHaveBeenCalled()
     expect(mockGetTransaction).not.toHaveBeenCalled()
+  })
+
+  async function verifyOnce() {
+    const { result } = renderHook(() => useManualVerify(BASE_PARAMS))
+    let outcome: Awaited<ReturnType<typeof result.current.verify>> | undefined
+    await act(async () => {
+      outcome = await result.current.verify(VALID_TX_HASH)
+    })
+    return outcome
+  }
+
+  it('reports a nonexistent hash as not found, without raw viem output', async () => {
+    mockGetTransactionReceipt.mockRejectedValue(
+      new TransactionReceiptNotFoundError({ hash: VALID_TX_HASH }),
+    )
+
+    expect(await verifyOnce()).toEqual({ ok: false, error: expect.stringMatching(/not found/i) })
+    expect(mockSetTxHash).not.toHaveBeenCalled()
+  })
+
+  it('reports an RPC failure as a connection issue, without raw output', async () => {
+    mockGetTransactionReceipt.mockRejectedValue(new Error('HTTP 500 https://secret-rpc'))
+
+    expect(await verifyOnce()).toEqual({ ok: false, error: expect.stringMatching(/connection issue/i) })
+  })
+
+  it('returns the mismatch reason when the amount is wrong', async () => {
+    mockVerifyNativeReceipt.mockReturnValue({
+      verified: false, actualAmount: 1n, expectedAmount: EXACT_TOTAL, error: 'Amount mismatch: x',
+    })
+
+    expect(await verifyOnce()).toEqual({ ok: false, error: 'Amount mismatch: x' })
+  })
+
+  it('does not replace a payment validated while the check was running', async () => {
+    mockGetTransactionReceipt.mockImplementation(async () => {
+      mockInvoices.push({ contentHash: 'manual-001-hash', invoiceId: 'INV', txHash: OTHER_TX_HASH, txHashValidated: true })
+      return { status: 'success', blockNumber: 100n, transactionHash: VALID_TX_HASH, logs: [] }
+    })
+
+    expect(await verifyOnce()).toEqual({ ok: true })
+    expect(mockSetTxHash).not.toHaveBeenCalled()
   })
 })

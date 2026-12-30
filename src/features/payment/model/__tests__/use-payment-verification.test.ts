@@ -52,16 +52,21 @@ const mockSetValidated = vi.fn()
 const mockSetError = vi.fn()
 const mockSetConfirmations = vi.fn()
 
-vi.mock('@/entities/invoice', () => ({
-  useTrackedInvoiceStore: vi.fn((selector?: (s: Record<string, unknown>) => unknown) => {
-    const store = {
-      setValidated: mockSetValidated,
-      setError: mockSetError,
-      setConfirmations: mockSetConfirmations,
-    }
-    return selector ? selector(store) : store
-  }),
-}))
+const mockResetPaymentState = vi.fn()
+let mockLinkedTxHash: string | undefined
+
+vi.mock('@/entities/invoice', () => {
+  const getState = () => ({
+    setValidated: mockSetValidated,
+    setError: mockSetError,
+    setConfirmations: mockSetConfirmations,
+    resetPaymentState: mockResetPaymentState,
+    getInvoice: () => ({ txHash: mockLinkedTxHash }),
+  })
+  const hook = (selector?: (s: Record<string, unknown>) => unknown) =>
+    selector ? selector(getState()) : getState()
+  return { useTrackedInvoiceStore: Object.assign(hook, { getState }) }
+})
 
 import { usePaymentVerification } from '../use-payment-verification'
 import type { Invoice } from '@/entities/invoice'
@@ -96,6 +101,7 @@ const mockErc20Invoice = {
 describe('usePaymentVerification', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    mockLinkedTxHash = MOCK_TX_HASH
     mockReceiptData = undefined
     mockReceiptLoading = false
     mockReceiptSuccess = false
@@ -208,6 +214,31 @@ describe('usePaymentVerification', () => {
     })
 
     expect(mockSetValidated).not.toHaveBeenCalled()
+    // Unlinked, so the invoice leaves 'confirming' and the payer can retry
+    expect(mockResetPaymentState).toHaveBeenCalledWith('native-001-hash')
+    expect(mockSetError).toHaveBeenCalledWith(
+      'native-001-hash',
+      expect.stringContaining('before paying again'),
+    )
+  })
+
+  it('does not unlink a newer tx when the old one fails verification', async () => {
+    mockLinkedTxHash = `0x${'b'.repeat(64)}`
+    mockVerifyNativeReceipt.mockReturnValue({ verified: false, actualAmount: 1n, expectedAmount: 2n })
+    mockReceiptData = { blockNumber: 97n, status: 'success', logs: [], transactionHash: MOCK_TX_HASH }
+    mockReceiptSuccess = true
+
+    renderHook(() =>
+      usePaymentVerification({
+        invoice: mockNativeInvoice,
+        contentHash: 'native-001-hash',
+        txHash: MOCK_TX_HASH,
+        exactTotal: '1000000000000000000',
+      })
+    )
+
+    await waitFor(() => expect(mockSetError).toHaveBeenCalled())
+    expect(mockResetPaymentState).not.toHaveBeenCalled()
   })
 
   // Test case 4: Confirmation progress updates (e.g., "2/3" exposed by hook)
@@ -407,7 +438,7 @@ describe('usePaymentVerification', () => {
     await waitFor(() => {
       expect(mockSetError).toHaveBeenCalledWith(
         'native-reverted-hash',
-        'Transaction reverted on-chain',
+        'Transaction reverted on-chain. Check the transaction before paying again.',
       )
     })
 
@@ -437,7 +468,7 @@ describe('usePaymentVerification', () => {
     await waitFor(() => {
       expect(mockSetError).toHaveBeenCalledWith(
         'erc20-reverted-hash',
-        'Transaction reverted on-chain',
+        'Transaction reverted on-chain. Check the transaction before paying again.',
       )
     })
 
