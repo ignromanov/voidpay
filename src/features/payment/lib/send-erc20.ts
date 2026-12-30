@@ -13,6 +13,7 @@ export interface Erc20TransferParams {
   abi: typeof erc20TransferAbi
   functionName: 'transfer'
   args: [`0x${string}`, bigint]
+  chainId: number
 }
 
 /**
@@ -21,6 +22,7 @@ export interface Erc20TransferParams {
  * @param tokenAddress - ERC-20 contract address
  * @param recipientAddress - Wallet address to send to
  * @param exactTotal - Amount in atomic units as string
+ * @param chainId - Invoice chain; wagmi rejects the call if the wallet is on another one
  * @returns Parameters ready for useWriteContract
  * @throws Error if tokenAddress is missing (FR-013)
  */
@@ -28,6 +30,7 @@ export function buildErc20TransferParams(
   tokenAddress: string,
   recipientAddress: string,
   exactTotal: string,
+  chainId: number,
 ): Erc20TransferParams {
   if (!tokenAddress) {
     throw new Error('Token address is required for ERC-20 transfers')
@@ -40,5 +43,6 @@ export function buildErc20TransferParams(
     abi: erc20TransferAbi,
     functionName: 'transfer',
     args: [getAddress(recipientAddress), amount],
+    chainId,
   }
 }

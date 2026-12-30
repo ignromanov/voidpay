@@ -5,7 +5,7 @@
  * the invoice's expected network.
  */
 
-import { useChainId } from 'wagmi'
+import { useAccount } from 'wagmi'
 import { useMemo } from 'react'
 import { getChainById } from '../config/chains'
 
@@ -62,11 +62,17 @@ export function detectNetworkMismatch(params: DetectNetworkMismatchParams): Netw
  * Automatically detects when the connected network doesn't match
  * the expected invoice network.
  *
+ * Reads the chain from the wallet connection, not from `useChainId()`: the latter returns
+ * `config.state.chainId`, which wagmi never moves to a chain missing from the config. A wallet
+ * on an unsupported chain would then look like it is already on the default one.
+ *
+ * Fails closed: an unknown wallet chain (including "not connected") counts as a mismatch.
+ *
  * @param invoiceChainId - Chain ID from the invoice
  * @returns Network mismatch detection result
  */
 export function useNetworkMismatch(invoiceChainId: number): NetworkMismatchResult {
-  const connectedChainId = useChainId()
+  const { chainId: connectedChainId } = useAccount()
 
   return useMemo(
     () =>

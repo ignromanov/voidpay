@@ -150,6 +150,7 @@ export function usePaymentFlow({
   // Stable refs for effect deps (avoid re-triggering when invoice object changes)
   const invoiceTokenAddress = invoice.tokenAddress
   const invoiceWalletAddress = invoice.from.walletAddress
+  const invoiceNetworkId = invoice.networkId
 
   // Wagmi transaction hooks
   const {
@@ -297,16 +298,18 @@ export function usePaymentFlow({
 
     try {
       if (isNativeToken) {
-        sendTransaction(buildNativeTransferParams(invoiceWalletAddress, exactTotal))
+        sendTransaction(buildNativeTransferParams(invoiceWalletAddress, exactTotal, invoiceNetworkId))
       } else {
         if (!invoiceTokenAddress) return
-        writeContract(buildErc20TransferParams(invoiceTokenAddress, invoiceWalletAddress, exactTotal))
+        writeContract(
+          buildErc20TransferParams(invoiceTokenAddress, invoiceWalletAddress, exactTotal, invoiceNetworkId),
+        )
       }
     } catch (err) {
       console.error('[usePaymentFlow] Build params failed:', err)
       dispatch({ type: 'ERROR', error: createPaymentError('INVALID_INVOICE', 'sending') })
     }
-  }, [state.step, isNativeToken, invoiceTokenAddress, invoiceWalletAddress, exactTotal, sendTransaction, writeContract])
+  }, [state.step, isNativeToken, invoiceTokenAddress, invoiceWalletAddress, invoiceNetworkId, exactTotal, sendTransaction, writeContract])
 
   // Effect: TX_SUBMITTED when hash arrives
   useEffect(() => {

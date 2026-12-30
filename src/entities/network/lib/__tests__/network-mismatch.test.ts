@@ -7,15 +7,17 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { renderHook } from '@testing-library/react'
 
-// Mock useChainId return value
+// Chain the wallet is really on (useAccount) vs. the one wagmi's config state is clamped to (useChainId)
 let mockChainId: number | undefined = 1
+let mockConfigChainId = 1
 
 // Mock wagmi with all required exports
 vi.mock('wagmi', async (importOriginal) => {
   const actual = await importOriginal<typeof import('wagmi')>()
   return {
     ...actual,
-    useChainId: vi.fn(() => mockChainId),
+    useAccount: vi.fn(() => ({ chainId: mockChainId, isConnected: mockChainId !== undefined })),
+    useChainId: vi.fn(() => mockConfigChainId),
   }
 })
 
@@ -23,6 +25,7 @@ describe('network-mismatch', () => {
   beforeEach(() => {
     vi.resetModules()
     mockChainId = 1
+    mockConfigChainId = 1
   })
 
   describe('detectNetworkMismatch', () => {
@@ -122,6 +125,27 @@ describe('network-mismatch', () => {
       expect(result.current.hasMismatch).toBe(true)
       expect(result.current.expectedChainId).toBe(1)
       expect(result.current.actualChainId).toBe(137)
+    })
+
+    it.each([56, 43114, 324])(
+      'flags a wallet on unconfigured chain %i although useChainId() still reports the invoice chain',
+      async (walletChainId) => {
+        mockChainId = walletChainId
+        mockConfigChainId = 1
+        const { useNetworkMismatch } = await import('../network-mismatch')
+        const { result } = renderHook(() => useNetworkMismatch(1))
+
+        expect(result.current.hasMismatch).toBe(true)
+        expect(result.current.actualChainId).toBe(walletChainId)
+      },
+    )
+
+    it('fails closed when the wallet chain is unknown', async () => {
+      mockChainId = undefined
+      const { useNetworkMismatch } = await import('../network-mismatch')
+      const { result } = renderHook(() => useNetworkMismatch(1))
+
+      expect(result.current.hasMismatch).toBe(true)
     })
   })
 })

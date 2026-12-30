@@ -171,7 +171,7 @@ describe('usePaymentFlow', () => {
     })
 
     // The hook should call sendTransaction when entering sending state
-    expect(mockSendTransaction).toHaveBeenCalled()
+    expect(mockSendTransaction).toHaveBeenCalledWith(expect.objectContaining({ chainId: 1 }))
   })
 
   it('calls writeContract for ERC-20 token when step is sending', () => {
@@ -180,6 +180,7 @@ describe('usePaymentFlow', () => {
       currency: 'USDC',
       tokenAddress: '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48',
       decimals: 6,
+      networkId: 8453,
     } as Invoice
 
     const { result } = renderHook(() =>
@@ -190,7 +191,7 @@ describe('usePaymentFlow', () => {
       result.current.handlePay()
     })
 
-    expect(mockWriteContract).toHaveBeenCalled()
+    expect(mockWriteContract).toHaveBeenCalledWith(expect.objectContaining({ chainId: 8453 }))
   })
 
   it('provides idleSubState derived from wallet context', () => {
