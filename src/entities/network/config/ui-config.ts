@@ -137,6 +137,12 @@ export const NETWORK_CODE_NAMES: Record<string, string> = Object.fromEntries(
   ]),
 )
 
+/** Display name for a network short code from a link; an unknown code is returned in upper case */
+export function getNetworkNameByCode(code: string): string {
+  const key = code.toLowerCase()
+  return Object.hasOwn(NETWORK_CODE_NAMES, key) ? NETWORK_CODE_NAMES[key]! : code.toUpperCase()
+}
+
 /**
  * Get network configs based on environment configuration
  * Returns mainnet-only by default, includes testnets when NEXT_PUBLIC_ENABLE_TESTNETS=true

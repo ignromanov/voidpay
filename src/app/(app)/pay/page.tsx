@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { getNetworkNameByCode } from '@/entities/network'
 import { decodeOGPreview } from '@/features/invoice-codec'
 import { defaultOgImages, dynamicOgImages } from '@/features/og-image'
 import { PayWorkspace } from './PayWorkspace'
@@ -45,7 +46,7 @@ export async function generateMetadata({
       return DEFAULT_METADATA
     }
 
-    const networkDisplayName = preview.network.toUpperCase()
+    const networkDisplayName = getNetworkNameByCode(preview.network)
     const fromTo = [
       preview.from ? `from ${preview.from}` : '',
       preview.to ? `to ${preview.to}` : '',
