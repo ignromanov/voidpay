@@ -1,34 +1,20 @@
 import React, { useMemo } from 'react'
 import { PartialItem } from '@/entities/invoice'
-import { formatAmount } from '@/shared/lib/amount-utils'
+import { calculateLineTotalBigInt, formatAmount } from '@/shared/lib/amount-utils'
 
 interface LineItemsTableProps {
   items: PartialItem[]
   /** Token decimals for formatting atomic units (default: 6 for USDC) */
   decimals?: number
+  /** Use the pre-#441 formula, for links whose total was issued with it */
+  legacyAmounts?: boolean
 }
 
-/**
- * Calculate line total using BigInt arithmetic
- */
-function calculateLineTotal(quantity: number, rate: string, decimals: number): string {
+function calculateLineTotal(quantity: number, rate: string, decimals: number, legacy: boolean): string {
   try {
-    const ZERO = BigInt(0)
-    const scale = BigInt(Math.pow(10, decimals))
-
-    const rateBigInt = BigInt(rate || '0')
-    if (rateBigInt === ZERO) return '0'
-
-    // Handle invalid quantity (NaN from parseFloat)
-    if (isNaN(quantity)) return '0'
-
-    // Scale quantity to atomic units, multiply by rate, divide by scale
-    const qtyScaled = BigInt(Math.round(quantity * Number(scale)))
-    const total = (qtyScaled * rateBigInt) / scale
-
-    return total.toString()
+    return calculateLineTotalBigInt({ quantity, rate }, { decimals, legacy }).toString()
   } catch {
-    // Return '0' for any BigInt conversion errors (invalid rate format)
+    // Invalid rate or quantity (e.g. NaN from a half-typed draft)
     return '0'
   }
 }
@@ -41,13 +27,13 @@ const rightGradientOverlay = (
   <div className="pointer-events-none absolute right-0 top-0 bottom-0 z-10 w-4 bg-gradient-to-l from-white to-transparent" />
 )
 
-export const LineItemsTable = React.memo<LineItemsTableProps>(({ items, decimals = 6 }) => {
+export const LineItemsTable = React.memo<LineItemsTableProps>(({ items, decimals = 6, legacyAmounts = false }) => {
   // Pre-calculate all line totals
   const itemsWithTotals = useMemo(() => {
     return items.map((item) => {
       const quantity = item.quantity ?? 0
       const qty = typeof quantity === 'string' ? parseFloat(quantity) : quantity
-      const lineTotal = calculateLineTotal(qty, item.rate ?? '0', decimals)
+      const lineTotal = calculateLineTotal(qty, item.rate ?? '0', decimals, legacyAmounts)
 
       // Format quantity with thousand separators for large numbers
       const formattedQty = qty.toLocaleString('en-US', {
@@ -64,7 +50,7 @@ export const LineItemsTable = React.memo<LineItemsTableProps>(({ items, decimals
         formattedTotal: formatAmount(lineTotal, decimals),
       }
     })
-  }, [items, decimals])
+  }, [items, decimals, legacyAmounts])
 
   return (
     <section className="flex-1" aria-label="Line items">

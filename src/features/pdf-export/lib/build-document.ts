@@ -62,7 +62,7 @@ export function buildDocument(
       buildHeader(invoiceId, data, options),
       thickRule(),
       buildParties(data),
-      buildLineItems(data.items, decimals),
+      buildLineItems(data.items, decimals, totals.legacyAmounts),
       thickRule(),
       buildBottomSection(totals, currency, data, networkName, options),
       dashedRule(),

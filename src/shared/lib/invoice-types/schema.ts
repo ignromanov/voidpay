@@ -15,6 +15,7 @@
 import { z } from 'zod'
 import type { Address } from 'viem'
 import { ETH_ADDRESS_REGEX } from '@/shared/lib/validation'
+import { isValidPercent } from '../amount-utils'
 import { FIELD_LIMITS } from './limits'
 
 /**
@@ -94,6 +95,8 @@ export const invoiceSchema = z.object({
     )
     .min(1)
     .max(FIELD_LIMITS.maxItems),
+  // Also runs when decoding: stays lenient on purpose, or already issued links would stop opening.
+  // New invoices are held to isValidPercent by the form and validateInvoiceForGeneration.
   tax: z
     .string()
     .refine((val) => !val || (parseFloat(val) >= 0 && parseFloat(val) <= 100), 'Tax must be 0-100%')
@@ -186,14 +189,11 @@ export const invoiceFormSchema = z.object({
   decimals: z.number().int().min(0).max(FIELD_LIMITS.maxDecimals).optional(),
   tax: z
     .string()
-    .refine((val) => !val || (parseFloat(val) >= 0 && parseFloat(val) <= 100), 'Tax must be 0-100%')
+    .refine((val) => !val || isValidPercent(val), 'Tax must be 0-100%, up to 4 decimals')
     .optional(),
   discount: z
     .string()
-    .refine(
-      (val) => !val || (parseFloat(val) >= 0 && parseFloat(val) <= 100),
-      'Discount must be 0-100%'
-    )
+    .refine((val) => !val || isValidPercent(val), 'Discount must be 0-100%, up to 4 decimals')
     .optional(),
   from: formPartySchema,
   client: formPartySchema,

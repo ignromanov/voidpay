@@ -5,7 +5,8 @@
  * and returned as formatted human-readable strings.
  */
 
-import { formatAmount, calculateTotalsBigInt } from '@/shared/lib/amount-utils'
+import { formatAmount, calculateTotalsBigInt, usesLegacyAmounts } from '@/shared/lib/amount-utils'
+import type { LineItemForCalc } from '@/shared/lib/amount-utils'
 
 /**
  * Totals returned for display (all formatted strings)
@@ -23,6 +24,8 @@ export interface Totals {
   magicDust: string | null
   /** Total in atomic units (bigint string, e.g., "315000000") for QR code URI */
   atomicTotal: string
+  /** The issued total comes from the pre-#441 formula, so the breakdown uses it too */
+  legacyAmounts?: boolean
 }
 
 interface Item {
@@ -60,7 +63,11 @@ export function calculateTotals(data: InvoiceData): Totals {
       if (preMagicDust) BigInt(preMagicDust)
 
       // Calculate breakdown for display (subtotal, tax, discount)
-      const breakdown = calculateBreakdown(items, decimals, tax, discount)
+      const legacyAmounts = usesLegacyAmounts(toCalcItems(items), { tax, discount, decimals }, {
+        total: preTotal,
+        magicDust: preMagicDust,
+      })
+      const breakdown = calculateBreakdown(items, decimals, tax, discount, legacyAmounts)
 
       // Display total = composite minus dust (users see clean amount)
       const displayTotal = preMagicDust
@@ -74,6 +81,7 @@ export function calculateTotals(data: InvoiceData): Totals {
         total: formatAmount(displayTotal, decimals),
         magicDust: preMagicDust ? formatAmount(preMagicDust, decimals, 6) : null,
         atomicTotal: preTotal,
+        legacyAmounts,
       }
     } catch {
       // Invalid pre-calculated total — fall through to local calculation
@@ -82,10 +90,7 @@ export function calculateTotals(data: InvoiceData): Totals {
 
   // Fallback: calculate totals locally (drafts + old links without pre-calculated total)
   const result = calculateTotalsBigInt(
-    items.map((item) => ({
-      quantity: parseQuantity(item.quantity),
-      rate: item.rate || '0',
-    })),
+    toCalcItems(items),
     { tax, discount, decimals }
   )
 
@@ -101,6 +106,7 @@ export function calculateTotals(data: InvoiceData): Totals {
     total: formatAmount(result.total, decimals),
     magicDust: preMagicDust ? formatAmount(preMagicDust, decimals, 6) : null,
     atomicTotal,
+    legacyAmounts: false,
   }
 }
 
@@ -111,14 +117,12 @@ function calculateBreakdown(
   items: Item[],
   decimals: number,
   tax?: string,
-  discount?: string
+  discount?: string,
+  legacy = false
 ): { subtotal: string; taxAmount: string; discountAmount: string } {
   const result = calculateTotalsBigInt(
-    items.map((item) => ({
-      quantity: parseQuantity(item.quantity),
-      rate: item.rate || '0',
-    })),
-    { tax, discount, decimals }
+    toCalcItems(items),
+    { tax, discount, decimals, legacy }
   )
 
   return {
@@ -126,6 +130,10 @@ function calculateBreakdown(
     taxAmount: formatAmount(result.taxAmount, decimals),
     discountAmount: formatAmount(result.discountAmount, decimals),
   }
+}
+
+function toCalcItems(items: Item[]): LineItemForCalc[] {
+  return items.map((item) => ({ quantity: parseQuantity(item.quantity), rate: item.rate || '0' }))
 }
 
 /**
