@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { brotliCompressSync } from 'node:zlib'
+import { brotliCompressSync, constants } from 'node:zlib'
 import { compressPayload, decompressPayload, groupedDeflate, groupedInflate } from '../compress'
 import { MAX_INFLATE_SIZE, MAX_PAYLOAD_SIZE } from '../types'
 import { writeVarInt } from '../varint'
@@ -181,7 +181,9 @@ describe('whole-payload limits', () => {
   const asCompressed = (body: Uint8Array) => new Uint8Array([0x56, 0x81, ...body])
 
   it('stops a bomb at the limit instead of inflating it', async () => {
-    const bomb = brotliCompressSync(new Uint8Array(100_000_000))
+    const bomb = brotliCompressSync(new Uint8Array(4_000_000), {
+      params: { [constants.BROTLI_PARAM_QUALITY]: 5 },
+    })
     expect(bomb.length).toBeLessThan(MAX_PAYLOAD_SIZE)
 
     await expect(decompressPayload(asCompressed(bomb))).rejects.toThrow(

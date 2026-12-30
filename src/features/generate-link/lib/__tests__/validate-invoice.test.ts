@@ -270,11 +270,11 @@ describe('validateInvoiceForGeneration', () => {
       expect(errorsFor(draft)).toEqual([field])
     })
 
-    it.each([0, -1, NaN, 4.333333333, 99_999.123456])('rejects quantity %d', (quantity) => {
+    it.each([0, -1, NaN, 1 / 3, 0.0000000001, 1e17])('rejects quantity %d', (quantity) => {
       expect(errorsFor({}, { quantity })).toEqual(['items[0].quantity'])
     })
 
-    it.each([0.5, 1.1, 0.14, 1234.56, 99_999])('accepts quantity %d', (quantity) => {
+    it.each([0.5, 1.1, 0.14, 1234.56, 99_999, 4.333333333, 99_999.123456])('accepts quantity %d', (quantity) => {
       expect(errorsFor({}, { quantity })).toEqual([])
     })
 
