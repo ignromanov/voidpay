@@ -37,7 +37,7 @@ describe('next.config headers() — single source of response headers', () => {
     const byKey = Object.fromEntries(global.map((h) => [h.key, h.value]))
     expect(byKey['X-Content-Type-Options']).toBe('nosniff')
     expect(byKey['X-Frame-Options']).toBe('DENY')
-    expect(byKey['Referrer-Policy']).toBe('strict-origin-when-cross-origin')
+    expect(byKey['Referrer-Policy']).toBe('strict-origin')
     expect(byKey['Strict-Transport-Security']).toBe('max-age=63072000; includeSubDomains; preload')
     expect(byKey['Permissions-Policy']).toContain('camera=()')
   })
