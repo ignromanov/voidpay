@@ -7,6 +7,7 @@ import { Loader2Icon, SearchIcon, AlertCircleIcon } from '@/shared/ui/icons'
 import { cn } from '@/shared/lib/utils'
 import { useTokenMetadata } from '@/entities/token'
 import type { TokenInfo } from '@/entities/network'
+import { FIELD_LIMITS } from '@/shared/lib/invoice-types'
 import { type Address } from 'viem'
 
 export interface CustomTokenFormProps {
@@ -18,6 +19,18 @@ export interface CustomTokenFormProps {
   onCancel: () => void
   /** Additional CSS classes */
   className?: string | undefined
+}
+
+function getUnsupportedReason(
+  metadata: ReturnType<typeof useTokenMetadata>['data'],
+): string | null {
+  if ((metadata?.decimals ?? 0) > FIELD_LIMITS.maxDecimals) {
+    return `Tokens with more than ${FIELD_LIMITS.maxDecimals} decimals are not supported.`
+  }
+  if ((metadata?.symbol?.length ?? 0) > FIELD_LIMITS.currency) {
+    return `Token symbols longer than ${FIELD_LIMITS.currency} characters are not supported.`
+  }
+  return null
 }
 
 /**
@@ -41,8 +54,11 @@ export function CustomTokenForm({
     isError: hasMetadataError,
   } = useTokenMetadata(customAddress as Address, chainId)
 
+  // Values over these limits would produce a link that cannot be decoded
+  const unsupportedReason = getUnsupportedReason(customTokenMetadata)
+
   const handleSubmit = React.useCallback(() => {
-    if (!customTokenMetadata) return
+    if (!customTokenMetadata || unsupportedReason) return
 
     onSubmit({
       symbol: customTokenMetadata.symbol ?? '',
@@ -52,7 +68,7 @@ export function CustomTokenForm({
       iconColor: 'bg-zinc-700', // Default color for custom tokens
       isCustom: true, // Mark as custom/unverified
     })
-  }, [customTokenMetadata, customAddress, onSubmit])
+  }, [customTokenMetadata, unsupportedReason, customAddress, onSubmit])
 
   return (
     <div
@@ -135,6 +151,13 @@ export function CustomTokenForm({
         </div>
       )}
 
+      {!isLoadingMetadata && !hasMetadataError && unsupportedReason && (
+        <div role="alert" className="flex items-start gap-2 rounded-lg border border-red-900/50 bg-red-950/20 p-3">
+          <AlertCircleIcon className="h-4 w-4 shrink-0 text-red-500" />
+          <p className="text-xs text-red-400">{unsupportedReason}</p>
+        </div>
+      )}
+
       {/* Error State */}
       {!isLoadingMetadata && hasMetadataError && customAddress && (
         <div className="flex items-start gap-2 rounded-lg border border-red-900/50 bg-red-950/20 p-3">
@@ -164,7 +187,7 @@ export function CustomTokenForm({
           type="button"
           size="sm"
           onClick={handleSubmit}
-          disabled={!customAddress || !customTokenMetadata || isLoadingMetadata}
+          disabled={!customAddress || !customTokenMetadata || !!unsupportedReason || isLoadingMetadata}
           className="flex-1 bg-violet-600 text-xs font-bold text-white hover:bg-violet-500 disabled:opacity-50"
         >
           Add Token

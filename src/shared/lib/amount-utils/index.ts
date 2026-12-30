@@ -154,15 +154,80 @@ export interface CalcOptions {
   tax?: string | undefined
   /** Discount percentage as string (e.g., "5" for 5%) */
   discount?: string | undefined
-  /** Token decimals for quantity scaling */
+  /** Token decimals (only the legacy formula scales by them) */
   decimals: number
+  /**
+   * Reproduce the float-based formula used before #441. Only for links issued back then:
+   * their total is baked into the URL, and the breakdown has to add up to it.
+   */
+  legacy?: boolean | undefined
+}
+
+/** Quantities are encoded in the URL with at most 9 decimals (see writeQuantity) */
+const QUANTITY_DECIMALS = 9
+const QUANTITY_SCALE = 10n ** BigInt(QUANTITY_DECIMALS)
+
+const PERCENT_DECIMALS = 4
+/** 100% expressed in parsePercent units */
+const PERCENT_BASE = 100n * 10n ** BigInt(PERCENT_DECIMALS)
+const PERCENT_REGEX = /^(?:\d+(?:\.\d{1,4})?|\.\d{1,4})%?$/
+
+/** Exact quantity as an integer scaled by QUANTITY_SCALE */
+function scaleQuantity(quantity: number): bigint {
+  const text = String(quantity)
+  // Exponent form ("1e-7", "1e+21") is not accepted by parseUnits
+  const decimal = text.includes('e')
+    ? Math.abs(quantity) < 1
+      ? quantity.toFixed(QUANTITY_DECIMALS)
+      : BigInt(quantity).toString()
+    : text
+  return parseUnits(decimal, QUANTITY_DECIMALS)
+}
+
+/** Parses "8.875" or "8.875%" into an exact integer; undefined when it is not a plain percentage */
+function parsePercent(value: string): bigint | undefined {
+  const trimmed = value.trim()
+  if (!PERCENT_REGEX.test(trimmed)) return undefined
+  return parseUnits(trimmed.replace('%', ''), PERCENT_DECIMALS)
+}
+
+/** Whether a tax/discount string is a plain percentage from 0 to 100, with up to 4 decimals */
+export function isValidPercent(value: string): boolean {
+  const percent = parsePercent(value)
+  return percent !== undefined && percent <= PERCENT_BASE
+}
+
+/** Percentage of an amount, rounded down to atomic units */
+function percentOf(amount: bigint, percent: string | undefined, legacy: boolean): bigint {
+  if (!percent) return 0n
+  if (legacy) {
+    const value = parseFloat(percent)
+    return value > 0 ? (amount * BigInt(Math.round(value * 100))) / 10000n : 0n
+  }
+  return (amount * (parsePercent(percent) ?? 0n)) / PERCENT_BASE
+}
+
+/**
+ * Line total in atomic units: quantity × rate, rounded down.
+ *
+ * @throws if rate is not an integer string or quantity is not finite
+ */
+export function calculateLineTotalBigInt(
+  { quantity, rate }: LineItemForCalc,
+  { decimals, legacy = false }: Pick<CalcOptions, 'decimals' | 'legacy'>
+): bigint {
+  const atomicRate = BigInt(rate || '0')
+  if (legacy) {
+    const scale = 10n ** BigInt(decimals)
+    return (BigInt(Math.round(quantity * Number(scale))) * atomicRate) / scale
+  }
+  return (scaleQuantity(quantity) * atomicRate) / QUANTITY_SCALE
 }
 
 /**
  * Calculates invoice totals using BigInt arithmetic
  *
- * Uses precise BigInt math to avoid floating-point errors.
- * Quantity is scaled to atomic units before multiplication.
+ * Quantity and percentages are read from their decimal notation, never multiplied as floats.
  *
  * @param items - Line items with rate in atomic units
  * @param options - Tax, discount, and decimals configuration
@@ -182,48 +247,20 @@ export function calculateTotalsBigInt(
   items: LineItemForCalc[],
   options: CalcOptions
 ): BigIntTotals {
-  const { decimals, tax, discount } = options
-  const scale = 10n ** BigInt(decimals)
-  const ZERO = BigInt(0)
-  const HUNDRED_SQUARED = BigInt(10000)
+  const { decimals, tax, discount, legacy = false } = options
+  const ZERO = 0n
 
-  // Calculate subtotal: sum of (quantity * rate)
   let subtotal = ZERO
   for (const item of items) {
-    let rate: bigint, qtyScaled: bigint
     try {
-      rate = BigInt(item.rate || '0')
-      qtyScaled = BigInt(Math.round(item.quantity * Number(scale)))
+      subtotal += calculateLineTotalBigInt(item, { decimals, legacy })
     } catch {
       console.warn('[calculateTotalsBigInt] Skipping invalid item:', item)
-      continue
-    }
-    // Scale quantity to atomic units, then multiply by rate, then divide by scale
-    // This handles fractional quantities correctly
-    const lineTotal = (qtyScaled * rate) / scale
-    subtotal = subtotal + lineTotal
-  }
-
-  // Calculate tax amount (percentage of subtotal)
-  let taxAmount = ZERO
-  if (tax && tax !== '0') {
-    const taxPercent = parseFloat(tax)
-    if (!isNaN(taxPercent) && taxPercent > 0) {
-      // Tax = subtotal * (taxPercent / 100)
-      // Use integer math: subtotal * taxPercent / 100
-      taxAmount = (subtotal * BigInt(Math.round(taxPercent * 100))) / HUNDRED_SQUARED
     }
   }
 
-  // Calculate discount amount (percentage of subtotal)
-  let discountAmount = ZERO
-  if (discount && discount !== '0') {
-    const discountPercent = parseFloat(discount)
-    if (!isNaN(discountPercent) && discountPercent > 0) {
-      // Discount = subtotal * (discountPercent / 100)
-      discountAmount = (subtotal * BigInt(Math.round(discountPercent * 100))) / HUNDRED_SQUARED
-    }
-  }
+  const taxAmount = percentOf(subtotal, tax, legacy)
+  const discountAmount = percentOf(subtotal, discount, legacy)
 
   // Final total (clamped to zero — discount cannot exceed subtotal+tax)
   const rawTotal = subtotal + taxAmount - discountAmount
@@ -240,6 +277,27 @@ export function calculateTotalsBigInt(
       discountAmount,
       total,
     },
+  }
+}
+
+/**
+ * Whether an issued invoice carries a total from the pre-#441 float formula.
+ *
+ * The payable amount always comes from `total`. This only tells display code which formula
+ * reproduces it, so an old link keeps showing the same line items, subtotal and tax.
+ */
+export function usesLegacyAmounts(
+  items: LineItemForCalc[],
+  options: Omit<CalcOptions, 'legacy'>,
+  issued: { total?: string | undefined; magicDust?: string | undefined }
+): boolean {
+  if (!issued.total) return false
+  try {
+    const expected = BigInt(issued.total) - BigInt(issued.magicDust || '0')
+    if (calculateTotalsBigInt(items, options).raw.total === expected) return false
+    return calculateTotalsBigInt(items, { ...options, legacy: true }).raw.total === expected
+  } catch {
+    return false
   }
 }
 

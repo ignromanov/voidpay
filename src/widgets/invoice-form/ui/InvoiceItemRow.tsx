@@ -6,8 +6,13 @@ import { motion } from '@/shared/ui/motion'
 
 import { Button } from '@/shared/ui/button'
 import { type LineItem, FIELD_LIMITS } from '@/shared/lib/invoice-types'
-import { parseAmount, formatAmount } from '@/shared/lib/amount-utils'
+import { calculateLineTotalBigInt, parseAmount, formatAmount } from '@/shared/lib/amount-utils'
 import { cn } from '@/shared/lib/utils'
+
+import { normalizeDecimalInput } from '../lib/normalize-decimal-input'
+
+/** No thousand separators in the editable field, so its text can be edited and parsed again */
+const RATE_INPUT_FORMAT = { useGrouping: false } as const
 
 export interface InvoiceItemRowProps {
   item: LineItem
@@ -16,7 +21,7 @@ export interface InvoiceItemRowProps {
   onUpdate: (updates: Partial<Omit<LineItem, 'id'>>) => void
   onRemove: () => void
   canRemove: boolean
-  /** When true, highlight invalid fields (empty description, zero rate) */
+  /** When true, highlight invalid fields (empty description, zero quantity or rate) */
   showErrors?: boolean | undefined
 }
 
@@ -42,7 +47,7 @@ export function InvoiceItemRow({
   const [rateInput, setRateInput] = useState(() => {
     // Initialize with formatted value from atomic units
     if (item.rate && item.rate !== '0') {
-      return formatAmount(item.rate, decimals)
+      return formatAmount(item.rate, decimals, RATE_INPUT_FORMAT)
     }
     return ''
   })
@@ -54,10 +59,43 @@ export function InvoiceItemRow({
     if (prevDecimalsRef.current !== decimals) {
       prevDecimalsRef.current = decimals
       if (item.rate && item.rate !== '0' && item.rate !== '') {
-        setRateInput(formatAmount(item.rate, decimals))
+        setRateInput(formatAmount(item.rate, decimals, RATE_INPUT_FORMAT))
       }
     }
   }, [decimals, item.rate])
+
+  // Local text so that intermediate values like "0." survive while typing
+  const [quantityInput, setQuantityInput] = useState(() => String(item.quantity))
+  const lastQuantityRef = useRef(item.quantity)
+  useEffect(() => {
+    // Quantity changed from outside this input (template, draft restore)
+    if (item.quantity !== lastQuantityRef.current) {
+      lastQuantityRef.current = item.quantity
+      setQuantityInput(String(item.quantity))
+    }
+  }, [item.quantity])
+
+  const handleQuantityChange = useCallback(
+    (e: React.ChangeEvent<HTMLInputElement>) => {
+      const normalized = normalizeDecimalInput(e.target.value)
+      if (normalized === null) return
+      setQuantityInput(e.target.value)
+      const quantity = Number(normalized) || 0
+      lastQuantityRef.current = quantity
+      onUpdate({ quantity })
+    },
+    [onUpdate]
+  )
+
+  const handleQuantityBlur = useCallback(() => {
+    if (quantityInput.trim() === '') {
+      lastQuantityRef.current = 1
+      setQuantityInput('1')
+      onUpdate({ quantity: 1 })
+      return
+    }
+    setQuantityInput(String(item.quantity))
+  }, [quantityInput, item.quantity, onUpdate])
 
   // Handle rate input change
   const handleRateChange = useCallback(
@@ -71,19 +109,15 @@ export function InvoiceItemRow({
         return
       }
 
-      // Try to clean pasted values like "$150.00" or "150,00"
-      const cleaned = value.replace(/[$€£]/g, '').replace(',', '.')
+      const normalized = normalizeDecimalInput(value)
+      if (normalized === null) return // Reject invalid input
 
-      // Validate input format (allow numbers with optional decimal)
-      if (!/^\d*\.?\d*$/.test(cleaned)) {
-        return // Reject invalid input
-      }
-
-      // Update local input state with cleaned value
-      setRateInput(cleaned)
+      // Keep what the user typed: "1,5" only turns out to be 1,500 two keystrokes later.
+      // Blur replaces it with the interpreted number.
+      setRateInput(value)
 
       // Convert to atomic units and update parent
-      const atomicRate = parseAmount(cleaned, decimals)
+      const atomicRate = parseAmount(normalized, decimals)
       onUpdate({ rate: atomicRate })
     },
     [decimals, onUpdate]
@@ -93,26 +127,22 @@ export function InvoiceItemRow({
   const handleRateBlur = useCallback(() => {
     if (item.rate && item.rate !== '0') {
       // Re-format to ensure consistent display
-      setRateInput(formatAmount(item.rate, decimals))
+      setRateInput(formatAmount(item.rate, decimals, RATE_INPUT_FORMAT))
     }
   }, [item.rate, decimals])
 
   // Field-level validation for error highlighting
   const descriptionEmpty = showErrors && !item.description
+  const quantityInvalid = showErrors && !(item.quantity > 0)
   const rateZero = showErrors && (!item.rate || item.rate === '0')
 
-  // Calculate line total using BigInt
   const lineTotal = useMemo(() => {
-    const ZERO = BigInt(0)
-    const scale = BigInt(Math.pow(10, decimals))
-    const rate = BigInt(item.rate || '0')
-
-    if (rate === ZERO) return '0.00'
-
-    const qtyScaled = BigInt(Math.round(item.quantity * Number(scale)))
-    const total = (qtyScaled * rate) / scale
-
-    return formatAmount(total.toString(), decimals)
+    try {
+      const total = calculateLineTotalBigInt({ quantity: item.quantity, rate: item.rate }, { decimals })
+      return formatAmount(total.toString(), decimals)
+    } catch {
+      return '0.00' // Malformed rate in a stored draft must not crash /create
+    }
   }, [item.quantity, item.rate, decimals])
 
   return (
@@ -121,7 +151,7 @@ export function InvoiceItemRow({
       initial={{ opacity: 0, height: 0 }}
       animate={{ opacity: 1, height: 'auto' }}
       exit={{ opacity: 0, height: 0 }}
-      data-field-error={(descriptionEmpty || rateZero) || undefined}
+      data-field-error={(descriptionEmpty || quantityInvalid || rateZero) || undefined}
       className="overflow-hidden rounded-lg border border-transparent bg-zinc-900/40 p-3 transition-colors hover:border-zinc-800"
     >
       {/* Top row: Description + Delete */}
@@ -165,13 +195,20 @@ export function InvoiceItemRow({
           <input
             id={qtyId}
             type="text"
-            inputMode="numeric"
+            inputMode="decimal"
             placeholder="1"
-            value={item.quantity}
-            onChange={(e) => onUpdate({ quantity: parseFloat(e.target.value) || 1 })}
+            value={quantityInput}
+            onChange={handleQuantityChange}
+            onBlur={handleQuantityBlur}
             autoComplete="off"
-            className="w-full border-b border-zinc-800 bg-transparent py-2 tabular-nums text-base text-zinc-200 transition-colors outline-none focus:border-violet-500 focus-visible:ring-2 focus-visible:ring-violet-500/50"
+            className={cn(
+              'w-full border-b bg-transparent py-2 tabular-nums text-base text-zinc-200 transition-colors outline-none focus:border-violet-500 focus-visible:ring-2 focus-visible:ring-violet-500/50',
+              quantityInvalid ? 'border-red-500/50' : 'border-zinc-800'
+            )}
           />
+          {quantityInvalid && (
+            <p className="mt-1 text-xs text-red-400">Must be greater than 0</p>
+          )}
         </div>
         <div>
           <label htmlFor={priceId} className="mb-1 block text-[10px] font-medium uppercase tracking-wider text-zinc-500">

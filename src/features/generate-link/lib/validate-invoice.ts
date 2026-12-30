@@ -6,7 +6,10 @@
  */
 
 import { isValidAddress } from '@/shared/lib/validation'
+import { isValidPercent } from '@/shared/lib/amount-utils'
+import { FIELD_LIMITS } from '@/shared/lib/invoice-types'
 import type { PartialInvoice, LineItem } from '@/shared/lib/invoice-types'
+import { readQuantity, writeQuantity } from '@/shared/lib/tlv-codec'
 import type { ValidationResult, ValidationError } from './types'
 
 /** URL size limit in bytes */
@@ -14,6 +17,20 @@ const URL_SIZE_LIMIT = 2000
 
 /** Warning threshold for URL size (90% of limit) */
 const URL_SIZE_WARNING_THRESHOLD = 1800
+
+/**
+ * Whether the URL can carry this quantity unchanged. The codec keeps 9 decimals in a
+ * 32-bit integer, so e.g. 4.333333333 wraps around and the payer would see another number.
+ */
+function survivesEncoding(quantity: number): boolean {
+  const buf: number[] = []
+  writeQuantity(buf, quantity)
+  try {
+    return readQuantity(new Uint8Array(buf), 0).value === quantity
+  } catch {
+    return false
+  }
+}
 
 /**
  * Validate invoice data before URL generation
@@ -77,6 +94,18 @@ export function validateInvoiceForGeneration(
         })
       }
 
+      if (!(item.quantity > 0)) {
+        errors.push({
+          field: `items[${index}].quantity`,
+          message: 'Item quantity must be greater than 0',
+        })
+      } else if (!survivesEncoding(item.quantity)) {
+        errors.push({
+          field: `items[${index}].quantity`,
+          message: 'Item quantity has too many digits',
+        })
+      }
+
       // Rate must be positive (stored as bigint string in atomic units)
       let rate: bigint
       try {
@@ -110,6 +139,11 @@ export function validateInvoiceForGeneration(
       field: 'currency',
       message: 'Token must be selected',
     })
+  } else if (draft.currency.length > FIELD_LIMITS.currency) {
+    errors.push({
+      field: 'currency',
+      message: `Token symbol is longer than ${FIELD_LIMITS.currency} characters`,
+    })
   }
 
   if (draft.decimals === undefined || draft.decimals === null) {
@@ -117,6 +151,27 @@ export function validateInvoiceForGeneration(
       field: 'decimals',
       message: 'Token decimals required',
     })
+  } else if (
+    !Number.isInteger(draft.decimals) ||
+    draft.decimals < 0 ||
+    draft.decimals > FIELD_LIMITS.maxDecimals
+  ) {
+    errors.push({
+      field: 'decimals',
+      message: `Token decimals must be between 0 and ${FIELD_LIMITS.maxDecimals}`,
+    })
+  }
+
+  if (draft.tax && !isValidPercent(draft.tax)) {
+    errors.push({ field: 'tax', message: 'Tax must be 0-100%, up to 4 decimals' })
+  }
+
+  if (draft.discount && !isValidPercent(draft.discount)) {
+    errors.push({ field: 'discount', message: 'Discount must be 0-100%, up to 4 decimals' })
+  }
+
+  if (draft.issuedAt && draft.dueAt && draft.dueAt < draft.issuedAt) {
+    errors.push({ field: 'dueAt', message: 'Due date must be on or after issue date' })
   }
 
   // Estimate URL size

@@ -81,7 +81,7 @@ export const InvoicePaper = React.memo(
       const totals = useMemo(
         () =>
           isEmpty
-            ? { subtotal: '0.00', taxAmount: '0.00', discountAmount: '0.00', total: '0.00', magicDust: null, atomicTotal: '0' }
+            ? { subtotal: '0.00', taxAmount: '0.00', discountAmount: '0.00', total: '0.00', magicDust: null, atomicTotal: '0', legacyAmounts: false }
             : calculateTotals({
                 items: data.items ?? EMPTY_ITEMS,
                 tax: data.tax,
@@ -163,7 +163,11 @@ export const InvoicePaper = React.memo(
                   <PartyInfo from={from} client={client} variant={variant} />
                 </section>
 
-                <LineItemsTable items={items} decimals={data.decimals ?? 6} />
+                <LineItemsTable
+                  items={items}
+                  decimals={data.decimals ?? 6}
+                  legacyAmounts={totals.legacyAmounts ?? false}
+                />
 
                 {/* Bottom section wrapper - mt-auto pushes Totals+Footer to bottom */}
                 <div className="mt-auto">

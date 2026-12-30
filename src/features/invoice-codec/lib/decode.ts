@@ -1,5 +1,6 @@
 import type { Invoice } from '@/entities/invoice'
 import { invoiceSchema } from '@/entities/invoice'
+import { calculateTotalsBigInt } from '@/shared/lib/amount-utils'
 import type { TlvRecord } from '@/shared/lib/tlv-codec'
 import {
   readTlv,
@@ -215,44 +216,24 @@ export async function decodeInvoice(compressed: string): Promise<Invoice> {
     const totalAtomic = totalResult.value
     const total = totalAtomic.toString()
 
-    // Derive possibleDust from salt and check if dust was actually applied.
-    //
-    // Replicates calculateTotalsBigInt (amount-utils) formula exactly:
-    //   subtotal = Σ(qtyScaled * rate / scale)
-    //   taxAmount = subtotal * round(taxPct * 100) / 10000
-    //   discountAmount = subtotal * round(discPct * 100) / 10000
-    //   expectedTotal = subtotal + taxAmount - discountAmount
-    //   dust = totalAtomic - expectedTotal
-    //
-    // PRECISION NOTE: Uses the same float-to-BigInt conversion as the encoder:
-    // BigInt(Math.round(qty * Number(scale))). Both sides share this formula.
-    const possibleDustRaw = deriveMagicDust(saltRecord.value)
-    const possibleDustAtomic = BigInt(possibleDustRaw)
-    const scale = BigInt(10 ** decimals)
-    const HUNDRED_SQUARED = 10000n
-    const itemsSubtotal = items.reduce((acc, item) => {
-      const rate = BigInt(item.rate || '0')
-      const qtyScaled = BigInt(Math.round(item.quantity * Number(scale)))
-      return acc + (qtyScaled * rate) / scale
-    }, 0n)
-
-    // Read tax/discount early (also decoded below for the invoice object)
+    // Derive possibleDust from salt and check if dust was actually applied:
+    //   dust = total - (subtotal + tax - discount)
+    // `total` itself is never recomputed. Links issued before #441 baked in the float formula,
+    // so either formula may explain the difference.
+    const possibleDustAtomic = BigInt(deriveMagicDust(saltRecord.value))
     const taxRecordEarly = findRecord(allRecords, TlvType.TAX)
     const discountRecordEarly = findRecord(allRecords, TlvType.DISCOUNT)
-    const taxPct = taxRecordEarly ? parseFloat(decodeUtf8(taxRecordEarly.value)) : 0
-    const discPct = discountRecordEarly ? parseFloat(decodeUtf8(discountRecordEarly.value)) : 0
-
-    let expectedTotal = itemsSubtotal
-    if (taxPct > 0) {
-      expectedTotal += (itemsSubtotal * BigInt(Math.round(taxPct * 100))) / HUNDRED_SQUARED
+    const calcOptions = {
+      decimals,
+      tax: taxRecordEarly ? decodeUtf8(taxRecordEarly.value) : undefined,
+      discount: discountRecordEarly ? decodeUtf8(discountRecordEarly.value) : undefined,
     }
-    if (discPct > 0) {
-      expectedTotal -= (itemsSubtotal * BigInt(Math.round(discPct * 100))) / HUNDRED_SQUARED
-    }
-    if (expectedTotal < 0n) expectedTotal = 0n
-
-    const diff = totalAtomic - expectedTotal
-    const magicDust = diff === possibleDustAtomic ? possibleDustAtomic.toString() : undefined
+    const hasDust = [true, false].some(
+      (legacy) =>
+        totalAtomic - calculateTotalsBigInt(items, { ...calcOptions, legacy }).raw.total ===
+        possibleDustAtomic
+    )
+    const magicDust = hasDust ? possibleDustAtomic.toString() : undefined
 
     // 9. Decode optional fields
     const tokenAddressRecord = findRecord(allRecords, TlvType.TOKEN_ADDRESS)

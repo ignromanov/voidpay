@@ -4,6 +4,7 @@ import {
   parseAmount,
   formatAmount,
   calculateTotalsBigInt,
+  isValidPercent,
   generateMagicDust,
   addMagicDust,
   type LineItemForCalc,
@@ -471,5 +472,40 @@ describe('formatAmount precision fix', () => {
   it('should show full precision for tiny Magic Dust only (42 atomic units in 18 decimals)', () => {
     const result = formatAmount('42', 18, { displayDecimals: 18 })
     expect(result).toContain('0.000000000000000042')
+  })
+})
+
+describe('exact amounts (#441)', () => {
+  const ONE_18 = '1000000000000000000'
+  const total = (quantity: number, rate: string, options: { decimals: number; tax?: string; discount?: string }) =>
+    calculateTotalsBigInt([{ quantity, rate }], options).total
+
+  it.each([
+    [1.1, '1100000000000000000'],
+    [10001, '10001000000000000000000'],
+    [0.000000001, '1000000000'],
+    [99999.999999, '99999999999000000000000'],
+  ])('%d × 1 ETH has no drift', (quantity, expected) => {
+    expect(total(quantity, ONE_18, { decimals: 18 })).toBe(expected)
+  })
+
+  it('does not round half a unit up on a zero-decimal token', () => {
+    expect(total(0.5, '300', { decimals: 0 })).toBe('150')
+  })
+
+  it.each([
+    ['8.875', '1088750000000000000'],
+    ['8.875%', '1088750000000000000'],
+    ['0.0001', '1000001000000000000'],
+  ])('applies %s tax exactly', (tax, expected) => {
+    expect(total(1, ONE_18, { decimals: 18, tax })).toBe(expected)
+  })
+
+  it.each(['0', '8.875', '8.875%', '.5', '100'])('accepts %s as a percentage', (value) => {
+    expect(isValidPercent(value)).toBe(true)
+  })
+
+  it.each(['10abc', '8,5', '-1', '100.01', '1.23456', '1e1', ''])('rejects "%s"', (value) => {
+    expect(isValidPercent(value)).toBe(false)
   })
 })
