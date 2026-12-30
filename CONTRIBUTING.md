@@ -30,7 +30,7 @@ pnpm dev
 pnpm test:coverage
 ```
 
-80% coverage is required — CI will fail below this threshold. Place tests alongside the code they cover (`.test.ts` / `.test.tsx`).
+The target is 80% coverage. CI fails below 80% of lines and statements, 79% of functions and 73% of branches (`thresholds` in `vitest.config.ts`); the last two go up as tests are added. Place tests alongside the code they cover (`.test.ts` / `.test.tsx`).
 
 ## Commit Convention
 

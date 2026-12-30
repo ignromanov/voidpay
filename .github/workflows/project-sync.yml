@@ -4,19 +4,33 @@ on:
   issues:
     types: [opened, labeled, unlabeled, edited, reopened, transferred]
 
+# The job talks to GitHub only through PROJECT_TOKEN
+permissions: {}
+
 jobs:
   sync:
     runs-on: ubuntu-latest
+    # The repository is public. An outsider's issue is synced once someone else labels it;
+    # labels that an issue template sets come from the author and do not count.
+    if: >-
+      contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.issue.author_association) ||
+      (github.event.action == 'labeled' && github.event.sender.login != github.event.issue.user.login)
     env:
       GH_TOKEN: ${{ secrets.PROJECT_TOKEN }}
       PROJECT_ID: PVT_kwHOADCDMs4BSDpY
     steps:
       - name: Add to project and set fields
+        # Event data reaches the script only as variables, never as script text
+        env:
+          REPO: ${{ github.repository }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          ACTION: ${{ github.event.action }}
+          LABELS: ${{ join(github.event.issue.labels.*.name, ',') }}
         run: |
           set -euo pipefail
 
           # Get issue node ID
-          NODE_ID=$(gh api "repos/${{ github.repository }}/issues/${{ github.event.issue.number }}" --jq '.node_id')
+          NODE_ID=$(gh api "repos/$REPO/issues/$ISSUE_NUMBER" --jq '.node_id')
 
           # Add issue to project via GraphQL (idempotent)
           ITEM_ID=$(gh api graphql -f query='
@@ -37,18 +51,15 @@ jobs:
           }
 
           # Status: Backlog — only on initial open (later edits must not reset the board column)
-          if [ "${{ github.event.action }}" = "opened" ]; then
+          if [ "$ACTION" = "opened" ]; then
             edit "PVTSSF_lAHOADCDMs4BSDpYzg_s92Q" "db1229ae"
           fi
 
           # Source Repo — derived from the firing repo so both repo copies stay byte-identical
-          case "${{ github.repository }}" in
+          case "$REPO" in
             */voidpay-ai) edit "PVTSSF_lAHOADCDMs4BSDpYzhAtERQ" "32efcbde" ;;
             */voidpay)    edit "PVTSSF_lAHOADCDMs4BSDpYzhAtERQ" "1cd0910f" ;;
           esac
-
-          # Parse labels
-          LABELS='${{ join(github.event.issue.labels.*.name, ',') }}'
 
           # Priority
           case ",$LABELS," in
@@ -63,7 +74,6 @@ jobs:
             *,advisor:nexus-ceo,*) edit "PVTSSF_lAHOADCDMs4BSDpYzhAtEPg" "0a0f9602" ;;
             *,advisor:spark-cmo,*) edit "PVTSSF_lAHOADCDMs4BSDpYzhAtEPg" "146d62f8" ;;
             *,advisor:shade-ciso,*) edit "PVTSSF_lAHOADCDMs4BSDpYzhAtEPg" "c58cdf97" ;;
-            *,advisor:quorum,*) edit "PVTSSF_lAHOADCDMs4BSDpYzhAtEPg" "fb9f1e5d" ;;
           esac
 
           # Type
@@ -79,4 +89,4 @@ jobs:
                                 edit "PVTSSF_lAHOADCDMs4BSDpYzhAtEQ4" "ef1a0c60" ;;
           esac
 
-          echo "Synced issue #${{ github.event.issue.number }} to VP Roadmap"
+          echo "Synced issue #$ISSUE_NUMBER to VP Roadmap"
