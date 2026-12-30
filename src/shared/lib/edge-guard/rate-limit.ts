@@ -11,7 +11,7 @@ import { Ratelimit } from '@upstash/ratelimit'
 import { Redis } from '@upstash/redis'
 import { clientIp } from './client-ip'
 
-export type RateLimitPolicy = 'rpc' | 'transfers'
+export type RateLimitPolicy = 'rpc' | 'transfers' | 'og'
 export type UnavailableCause = 'unconfigured' | 'error' | 'timeout'
 
 export type RateLimitDecision =
@@ -31,6 +31,7 @@ const HEALTH_PING_TIMEOUT_MS = 2000
 const POLICIES: Record<RateLimitPolicy, { max: number; prefix: string }> = {
   rpc: { max: 100, prefix: 'rpc_ratelimit' },
   transfers: { max: 10, prefix: 'transfers_ratelimit' },
+  og: { max: 60, prefix: 'og_ratelimit' },
 }
 
 /** Global transfers budget across all clients, per 60 s fixed window.
@@ -63,6 +64,7 @@ function getClients(): Clients | null {
     limiters: {
       rpc: build(Ratelimit.slidingWindow(POLICIES.rpc.max, WINDOW), POLICIES.rpc.prefix),
       transfers: build(Ratelimit.slidingWindow(POLICIES.transfers.max, WINDOW), POLICIES.transfers.prefix),
+      og: build(Ratelimit.slidingWindow(POLICIES.og.max, WINDOW), POLICIES.og.prefix),
       transfersGlobal: build(Ratelimit.fixedWindow(TRANSFERS_GLOBAL_CAP, WINDOW), TRANSFERS_GLOBAL_PREFIX),
     },
     hmacKey: crypto.subtle.importKey(
@@ -152,12 +154,30 @@ export function rateLimitHeaders(decision: RateLimitDecision): Record<string, st
   }
 }
 
-let healthMemo: { at: number; result: Promise<boolean> } | null = null
+// Settled results only: on Cloudflare Workers awaiting another request's pending I/O throws
+let healthMemo: { at: number; healthy: boolean } | null = null
+
+async function pingWithTimeout(redis: Redis): Promise<boolean> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    return await Promise.race([
+      redis.ping().then(
+        () => true,
+        () => false
+      ),
+      new Promise<boolean>((resolve) => {
+        timer = setTimeout(() => resolve(false), HEALTH_PING_TIMEOUT_MS)
+      }),
+    ])
+  } finally {
+    clearTimeout(timer)
+  }
+}
 
 /** Redis reachability for /api/health, memoized per isolate so GET floods cannot burn quota */
 export async function isRedisHealthy(): Promise<boolean> {
   const now = Date.now()
-  if (healthMemo && now - healthMemo.at < HEALTH_TTL_MS) return healthMemo.result
+  if (healthMemo && now - healthMemo.at < HEALTH_TTL_MS) return healthMemo.healthy
 
   let redis: Redis
   try {
@@ -168,13 +188,7 @@ export async function isRedisHealthy(): Promise<boolean> {
     return false
   }
 
-  const result = Promise.race([
-    redis.ping().then(
-      () => true,
-      () => false
-    ),
-    new Promise<boolean>((resolve) => setTimeout(() => resolve(false), HEALTH_PING_TIMEOUT_MS)),
-  ])
-  healthMemo = { at: now, result }
-  return result
+  const healthy = await pingWithTimeout(redis)
+  healthMemo = { at: now, healthy }
+  return healthy
 }

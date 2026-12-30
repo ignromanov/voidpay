@@ -1,6 +1,5 @@
 export {
   renderInvoiceOG,
-  renderBrandingOG,
   defaultOgImages,
   dynamicOgImages,
   OG_SIZES,

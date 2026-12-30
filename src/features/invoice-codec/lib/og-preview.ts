@@ -1,6 +1,7 @@
 import type { Invoice } from '@/entities/invoice'
 import { NETWORK_CODES, NETWORK_CODES_REVERSE, type NetworkId } from '@/entities/network'
 import { calculateTotalsBigInt, formatAmount } from '@/shared/lib/amount-utils'
+import { FIELD_LIMITS } from '@/shared/lib/invoice-types'
 
 /**
  * OG Preview data structure for social sharing.
@@ -85,17 +86,55 @@ export function encodeOGPreview(invoice: Invoice): string {
   return parts.join('_')
 }
 
+/** id 20, amount 40, currency 10, network 8, names 40 + 40, due 4, separators 6 */
+const MAX_OG_LENGTH = 168
+const MAX_OG_PARTS = 7
+
+/**
+ * What encodeOGPreview can produce. ?og= is public input that ends up in a rendered image
+ * and in page metadata, so anything else is refused.
+ */
+const OG_FIELD_PATTERNS = {
+  id: /^[a-zA-Z0-9.-]{0,20}$/,
+  amount: /^(?=.{1,40}$)\d+(\.\d+)?$/,
+  // Letters, digits and currency signs of any script: USD₮0 is a real symbol
+  currency: new RegExp(`^[\\p{L}\\p{N}\\p{Sc}.$+-]{1,${FIELD_LIMITS.currency}}$`, 'u'),
+  name: /^[a-zA-Z0-9~-]{0,40}$/,
+} as const
+
+function isValidPreview(parts: string[]): boolean {
+  const [id = '', amount = '', currency = '', network = '', ...extra] = parts
+  return (
+    OG_FIELD_PATTERNS.id.test(id) &&
+    OG_FIELD_PATTERNS.amount.test(amount) &&
+    OG_FIELD_PATTERNS.currency.test(currency) &&
+    Object.hasOwn(NETWORK_CODES_REVERSE, network.toLowerCase()) &&
+    extra.every((part) => OG_FIELD_PATTERNS.name.test(part)) &&
+    // With three trailing parts the last one can only be the due date
+    (extra.length < 3 || /^\d{4}$/.test(extra[2]!))
+  )
+}
+
 /**
  * Decodes OG preview string back to preview data.
  *
- * @param ogString The og query parameter value
+ * @param ogString The og query parameter value (untrusted)
  * @returns Parsed preview data
+ * @throws when the string is not something encodeOGPreview produces
  */
 export function decodeOGPreview(ogString: string): OGPreviewData {
+  if (ogString.length > MAX_OG_LENGTH) {
+    throw new Error('Invalid OG preview format: too long')
+  }
+
   const parts = ogString.split('_')
 
-  if (parts.length < 4) {
-    throw new Error('Invalid OG preview format: minimum 4 parts required')
+  if (parts.length < 4 || parts.length > MAX_OG_PARTS) {
+    throw new Error('Invalid OG preview format: 4 to 7 parts required')
+  }
+
+  if (!isValidPreview(parts)) {
+    throw new Error('Invalid OG preview format: unexpected field value')
   }
 
   const result: OGPreviewData = {
@@ -142,7 +181,8 @@ export function decodeOGPreview(ogString: string): OGPreviewData {
  * Gets network chain ID from short code.
  */
 export function getNetworkIdFromCode(code: string): number | undefined {
-  return NETWORK_CODES_REVERSE[code.toLowerCase()]
+  const key = code.toLowerCase()
+  return Object.hasOwn(NETWORK_CODES_REVERSE, key) ? NETWORK_CODES_REVERSE[key] : undefined
 }
 
 /**

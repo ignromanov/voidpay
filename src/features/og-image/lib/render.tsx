@@ -29,17 +29,16 @@ export type OGType = keyof typeof OG_SIZES
 /** Font entry for Satori ImageResponse */
 export type OGFont = { name: string; data: ArrayBuffer; weight: 100 | 200 | 300 | 400 | 500 | 600 | 700 | 800 | 900; style: 'normal' }
 
-// Geist font loading via fetch from public/ (served by CDN, not filesystem)
-// On Vercel: public/ files are on CDN, NOT in the serverless function bundle (/var/task/)
-// Caches the Promise to prevent duplicate fetches on concurrent cold-start requests
-let fontsPromise: Promise<OGFont[]> | undefined
+// Geist fonts are fetched from public/ (served by the CDN, not the filesystem).
+// Only loaded data is cached, never a pending Promise: on Cloudflare Workers a request that
+// awaits another request's I/O throws, and a cached rejection would break the isolate for good.
+let cachedFonts: OGFont[] | null = null
 
-function loadFonts(): Promise<OGFont[]> {
-  if (!fontsPromise) {
-    fontsPromise = loadFontsImpl()
-  }
-  return fontsPromise
-}
+const FONT_FILES = [
+  { file: 'Geist-Bold.ttf', weight: 700 },
+  { file: 'Geist-SemiBold.ttf', weight: 600 },
+  { file: 'Geist-Medium.ttf', weight: 500 },
+] as const
 
 function getFontsBaseUrl(): string {
   // Cloudflare Workers: no VERCEL_URL — set OG_FONTS_BASE_URL (public origin serving /fonts/*).
@@ -48,20 +47,28 @@ function getFontsBaseUrl(): string {
   return `http://localhost:${process.env.PORT || 3000}`
 }
 
-async function loadFontsImpl(): Promise<OGFont[]> {
+async function fetchFont(url: string): Promise<ArrayBuffer> {
+  const response = await fetch(url)
+  if (!response.ok) throw new Error(`Font request failed: HTTP ${response.status}`)
+  return response.arrayBuffer()
+}
+
+async function loadFonts(): Promise<OGFont[]> {
+  if (cachedFonts) return cachedFonts
+
   const base = getFontsBaseUrl()
-
-  const [bold, semiBold, medium] = await Promise.all([
-    fetch(`${base}/fonts/Geist-Bold.ttf`).then((r) => r.arrayBuffer()),
-    fetch(`${base}/fonts/Geist-SemiBold.ttf`).then((r) => r.arrayBuffer()),
-    fetch(`${base}/fonts/Geist-Medium.ttf`).then((r) => r.arrayBuffer()),
-  ])
-
-  return [
-    { name: 'Geist', data: bold, weight: 700, style: 'normal' },
-    { name: 'Geist', data: semiBold, weight: 600, style: 'normal' },
-    { name: 'Geist', data: medium, weight: 500, style: 'normal' },
-  ]
+  const fonts = await Promise.all(
+    FONT_FILES.map(
+      async ({ file, weight }): Promise<OGFont> => ({
+        name: 'Geist',
+        data: await fetchFont(`${base}/fonts/${file}`),
+        weight,
+        style: 'normal',
+      })
+    )
+  )
+  cachedFonts = fonts
+  return fonts
 }
 
 /** Default (static branding) image metadata for pages without ?og= */
@@ -310,46 +317,3 @@ export async function renderInvoiceOG(data: InvoiceOGData, size: { width: number
     { ...size, fonts },
   )
 }
-
-/** Render static VoidPay branding OG image (fallback — main branding uses /public/og-image.png) */
-export async function renderBrandingOG(size: { width: number; height: number }) {
-  const fonts = await loadFonts()
-  const coreSize = size.height > 610 ? 200 : 160
-
-  return new ImageResponse(
-    (
-      <div
-        style={{
-          width: '100%',
-          height: '100%',
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          justifyContent: 'center',
-          background: 'linear-gradient(135deg, #09090B 0%, #18181B 100%)',
-          fontFamily: 'Geist, sans-serif',
-        }}
-      >
-        <div
-          style={{
-            width: coreSize,
-            height: coreSize,
-            borderRadius: '50%',
-            background: '#000',
-            border: '4px solid #7C3AED',
-            boxShadow: '0 0 40px rgba(124, 58, 237, 0.4), 0 0 80px rgba(124, 58, 237, 0.2)',
-            marginBottom: 48,
-          }}
-        />
-        <div style={{ fontSize: 72, fontWeight: 700, color: '#FAFAFA', letterSpacing: '-0.02em', marginBottom: 16 }}>
-          VoidPay
-        </div>
-        <div style={{ fontSize: 28, fontWeight: 500, color: '#A1A1AA', letterSpacing: '0.05em' }}>
-          Stateless Crypto Invoicing
-        </div>
-      </div>
-    ),
-    { ...size, fonts },
-  )
-}
-

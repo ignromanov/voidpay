@@ -192,6 +192,49 @@ describe('og-preview', () => {
     })
   })
 
+  describe('decodeOGPreview — untrusted input', () => {
+    const LONGEST_NAME = 'N'.repeat(40)
+
+    it('accepts the longest preview the encoder can produce', () => {
+      const encoded = encodeOGPreview(
+        createMockInvoice({
+          invoiceId: 'X'.repeat(50),
+          networkId: 421614,
+          currency: 'LONGSYMBOL',
+          decimals: 18,
+          total: (10n ** 38n + 1n).toString(),
+          from: { name: LONGEST_NAME, walletAddress: '0x1234567890123456789012345678901234567890' },
+          client: { name: LONGEST_NAME },
+          dueAt: Math.floor(Date.UTC(2026, 11, 25, 12) / 1000),
+        } as Partial<Invoice>)
+      )
+      expect(decodeOGPreview(encoded)).toMatchObject({ from: LONGEST_NAME, to: LONGEST_NAME, due: '1225' })
+    })
+
+    it.each(['USD₮0', 'USDC.e', 'aUSDC', 'UNI-V2', 'ÆTH'])('accepts the token symbol %s', (currency) => {
+      expect(decodeOGPreview(`INV-1_10.00_${currency}_arb`).currency).toBe(currency)
+    })
+
+    it.each([
+      ['too long', `INV-1_10.00_USDC_arb_${'A'.repeat(200)}`],
+      ['too many parts', 'INV-1_10.00_USDC_arb_a_b_1231_x'],
+      ['long id', `${'A'.repeat(21)}_10.00_USDC_arb`],
+      ['markup in id', '<b>_10.00_USDC_arb'],
+      ['non-numeric amount', 'INV-1_free_USDC_arb'],
+      ['negative amount', 'INV-1_-10_USDC_arb'],
+      ['exponent amount', 'INV-1_1e9_USDC_arb'],
+      ['empty amount', 'INV-1__USDC_arb'],
+      ['long currency', 'INV-1_10.00_ABCDEFGHIJK_arb'],
+      ['spaces in currency', 'INV-1_10.00_US DC_arb'],
+      ['unknown network', 'INV-1_10.00_USDC_solana'],
+      ['prototype key as network', 'INV-1_10.00_USDC_constructor'],
+      ['non-ASCII name', 'INV-1_10.00_USDC_arb_Асme'],
+      ['7 parts without a due date', 'INV-1_10.00_USDC_arb_a_b_c'],
+    ])('rejects: %s', (_label, og) => {
+      expect(() => decodeOGPreview(og)).toThrow('Invalid OG preview format')
+    })
+  })
+
   describe('getNetworkIdFromCode', () => {
     it('returns chain ID for eth', () => {
       expect(getNetworkIdFromCode('eth')).toBe(1)

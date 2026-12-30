@@ -70,11 +70,12 @@ describe('GET /api/health', () => {
     expect(mockPing).toHaveBeenCalledTimes(2)
   })
 
-  it('reports degraded when Redis is unreachable', async () => {
+  it('returns an uncached 503 when Redis is unreachable', async () => {
     mockPing.mockRejectedValue(new Error('archived'))
     const GET = await loadGET()
     const res = await GET()
-    expect(res.status).toBe(200)
+    expect(res.status).toBe(503)
+    expect(res.headers.get('cache-control')).toBe('no-store')
     const body = await res.json()
     expect(body.status).toBe('degraded')
     expect(body.checks.rateLimiter).toEqual({ configured: true, reachable: false })
@@ -83,7 +84,9 @@ describe('GET /api/health', () => {
   it('reports degraded without pinging when Redis is not configured', async () => {
     vi.stubEnv('KV_REST_API_URL', '')
     const GET = await loadGET()
-    const body = await (await GET()).json()
+    const res = await GET()
+    expect(res.status).toBe(503)
+    const body = await res.json()
     expect(body.status).toBe('degraded')
     expect(body.checks.rateLimiter).toEqual({ configured: false, reachable: false })
     expect(mockPing).not.toHaveBeenCalled()
@@ -94,6 +97,7 @@ describe('GET /api/health', () => {
     const GET = await loadGET()
     const res = await GET()
     expect(res.status).toBe(503)
+    expect(res.headers.get('cache-control')).toBe('no-store')
     expect((await res.json()).status).toBe('unavailable')
   })
 })
