@@ -90,6 +90,7 @@ describe('LinkTab', () => {
     renderWithUser({ ...DEFAULT_PROPS, includeOg: false })
     expect(screen.getByText('Privacy by design.')).toBeInTheDocument()
     expect(screen.getByText(/We can't see it/)).toBeInTheDocument()
+    expect(screen.getByText(/^Off: chats show a generic VoidPay card/)).toBeInTheDocument()
   })
 
   it('says the preview details reach the server when the preview is on', () => {

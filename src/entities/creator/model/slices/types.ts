@@ -27,5 +27,5 @@ export type CreatorStore = DraftSlice &
   UtilitySlice &
   UiSlice & {
     /** Schema version for persistence */
-    version: 1
+    version: 2
   }

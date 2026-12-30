@@ -179,7 +179,9 @@ export function LinkTab({
             Link preview card
           </span>
           <p className="text-xs text-zinc-400">
-            Shares invoice ID, amount, currency, network, names &amp; due date in the link (?og=)
+            {includeOg
+              ? 'Shares invoice ID, amount, currency, network, names & due date in the link (?og=)'
+              : 'Off: chats show a generic VoidPay card. Turn on to add invoice ID, amount, currency, network, names & due date to the link (?og=)'}
           </p>
         </div>
       </label>

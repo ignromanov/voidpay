@@ -15,7 +15,7 @@ export const CREATOR_INITIAL_STATE: Pick<
   CreatorStore,
   'version' | 'activeDraft' | 'lineItems' | 'templates' | 'preferences' | 'idCounter'
 > = {
-  version: 1,
+  version: 2,
   activeDraft: null,
   lineItems: [],
   templates: [],

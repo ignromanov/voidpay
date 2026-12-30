@@ -72,7 +72,7 @@ export const privacyContent = {
         'The ?og= parameter contains only: invoice ID, amount, currency, network, sender name, recipient name, and due date. This is the only invoice data the application reads, and only if you choose to include it. The full invoice details remain private in the hash fragment.',
       infrastructureNote:
         'Cloudflare hosts the application and may process full request URLs (including any ?og=... query string) at the edge per their infrastructure retention policy (application-level Worker observability logging is disabled). The invoice hash fragment is never transmitted (RFC 3986) and stays out of all server-side logs. The ?og= token, however, exposes invoice ID, amount, currency, network, sender name, recipient name, and due date to edge request processing if included. To avoid this exposure entirely, share the bare invoice link — the social preview will be omitted.',
-      note: 'This feature is opt-in. Links without the ?og= parameter will show a generic VoidPay preview instead of invoice-specific details.',
+      note: 'This feature is opt-in: it is off until you turn on "Link preview card" when sharing, and your choice is remembered in this browser. Links without the ?og= parameter will show a generic VoidPay preview instead of invoice-specific details.',
     },
     {
       id: 'third-party',

@@ -61,6 +61,8 @@ vi.mock('@/entities/invoice', async (importOriginal) => {
   }
 })
 
+const creatorPrefs = vi.hoisted(() => ({ current: {} as { includeOgImage?: boolean } }))
+
 vi.mock('@/entities/creator', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/entities/creator')>()
   return {
@@ -68,7 +70,7 @@ vi.mock('@/entities/creator', async (importOriginal) => {
     useCreatorStore: vi.fn((selector?: (s: Record<string, unknown>) => unknown) => {
       const state = {
         setNetworkTheme: vi.fn(),
-        preferences: { includeOgImage: false },
+        preferences: creatorPrefs.current,
         updatePreferences: vi.fn(),
       }
       if (typeof selector === 'function') return selector(state)
@@ -303,6 +305,31 @@ describe('InvoiceWorkspace', () => {
     })
   })
   describe('Share modal URL toggle', () => {
+    it.each([
+      ['never chose a preview', {}, false],
+      ['turned the preview on', { includeOgImage: true }, true],
+    ])('puts invoice details in the link only when the sender %s', async (_label, prefs, on) => {
+      creatorPrefs.current = prefs
+      const user = userEvent.setup()
+      window.history.replaceState(null, '', '/invoice#H_valid_hash')
+      vi.mocked(useHashFragment).mockReturnValue('H_valid_hash')
+      vi.mocked(parseInvoiceHash).mockResolvedValue({
+        success: true,
+        data: VALID_INVOICE,
+        contentHash: 'mock-content-hash',
+      })
+
+      render(<InvoiceWorkspace />)
+      await user.click(await screen.findByRole('button', { name: 'Share invoice' }))
+      await screen.findByRole('dialog')
+
+      const toggle = await screen.findByRole('checkbox', { name: /link preview card/i })
+      const telegram = screen.getByRole('link', { name: /telegram/i }).getAttribute('href') ?? ''
+      expect((toggle as HTMLInputElement).checked).toBe(on)
+      expect(decodeURIComponent(telegram).includes('og=')).toBe(on)
+      creatorPrefs.current = {}
+    })
+
     it('keeps exactly one hash fragment and toggles ?share=1 across 3 open/close cycles', async () => {
       const user = userEvent.setup()
       window.history.replaceState(null, '', '/invoice#H_valid_hash')

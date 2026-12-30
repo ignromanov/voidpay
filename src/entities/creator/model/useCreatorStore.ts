@@ -88,6 +88,8 @@ const migrateInternal = (persistedState: any, version: number): Partial<CreatorS
     throw new Error('Invalid persisted state')
   }
 
+  let state = persistedState
+
   // Version 0 (no version) -> Version 1
   if (version === 0 || !persistedState.version) {
     // Migrate from old InvoiceDraft format to new DraftState format
@@ -165,7 +167,7 @@ const migrateInternal = (persistedState: any, version: number): Partial<CreatorS
     // Remove old key
     delete newPrefs.defaultChainId
 
-    return {
+    state = {
       ...persistedState,
       version: 1,
       activeDraft: newDraft,
@@ -174,12 +176,17 @@ const migrateInternal = (persistedState: any, version: number): Partial<CreatorS
     }
   }
 
-  // Future migrations go here
-  // if (version === 1) {
-  //   return { ...persistedState, version: 2, newField: defaultValue }
-  // }
+  // Version 1 -> Version 2: link preview became opt-in (#442).
+  // Version 1 stored `true` as the default, so it does not show a choice: switch it off once.
+  if (version < 2) {
+    state = {
+      ...state,
+      version: 2,
+      preferences: { ...state.preferences, includeOgImage: false },
+    }
+  }
 
-  return persistedState
+  return state
 }
 
 /**
@@ -213,7 +220,7 @@ export const useCreatorStore = create<CreatorStore>()(
   persist(
     (...a) => ({
       // ========== State ==========
-      version: 1,
+      version: 2,
 
       // ========== Slices ==========
       ...createDraftSlice(...a),
@@ -276,7 +283,7 @@ export const useCreatorStore = create<CreatorStore>()(
           }
         },
       })),
-      version: 1,
+      version: 2,
       migrate,
       onRehydrateStorage: () => (state, error) => {
         if (error) {

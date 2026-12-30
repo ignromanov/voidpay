@@ -52,7 +52,7 @@ export interface UserPreferences {
 
   // ========== Privacy & Verification Defaults ==========
 
-  /** Include OG image preview in generated URL (default: true) */
+  /** Include OG image preview in generated URL (default: false, the sender opts in) */
   includeOgImage?: boolean
 
   /** Enable Magic Dust verification amount (default: true) */
@@ -83,7 +83,7 @@ export interface InvoiceIDCounter {
  */
 export interface CreatorStoreV1 {
   /** Schema version */
-  version: 1
+  version: 2
 
   /** Active draft (single in-progress invoice) */
   activeDraft: DraftState | null

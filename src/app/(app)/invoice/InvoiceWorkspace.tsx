@@ -94,7 +94,7 @@ function InvoiceWorkspaceReady({ invoice, view }: InvoiceWorkspaceReadyProps) {
   const [isPreviewOpen, setIsPreviewOpen] = useState(false)
   const [isMinimized, setIsMinimized] = useState(false)
   const [isShareOpen, setIsShareOpen] = useState(false)
-  const includeOg = useCreatorStore((s) => s.preferences.includeOgImage ?? true)
+  const includeOg = useCreatorStore((s) => s.preferences.includeOgImage ?? false)
   const updatePreferences = useCreatorStore((s) => s.updatePreferences)
 
   const networkId = invoice.networkId
