@@ -36,9 +36,11 @@ export function decodeChainId(
   bytes: Uint8Array,
   offset: number,
 ): { chainId: number; bytesRead: number } {
+  if (offset >= bytes.length) throw new Error('Empty chain ID')
   const prefix = bytes[offset]!
   if (prefix === 0x00) {
-    const code = bytes[offset + 1]!
+    const code = bytes[offset + 1]
+    if (code === undefined) throw new Error('Truncated chain ID: missing dictionary code')
     const chainId = CODE_TO_CHAIN[code]
     if (chainId === undefined) throw new Error(`Unknown chain dict code: ${code}`)
     return { chainId, bytesRead: 2 }

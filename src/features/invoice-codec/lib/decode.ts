@@ -21,14 +21,22 @@ import {
 import { validateSecurity, deriveMagicDust } from './security'
 import { decodeChainId } from './chain-dict'
 import { reverseDict } from './app-dict'
+import { decodeUtf8 } from './utf8'
 import type { Address } from 'viem'
 
 /** Pre-computed set of known TLV types (hoisted to avoid per-decode allocation) */
 const KNOWN_TLV_TYPES = new Set<number>(Object.values(TlvType))
 
-/** Decode a Uint8Array to UTF-8 string */
-function decodeUtf8(bytes: Uint8Array): string {
-  return new TextDecoder().decode(bytes)
+/** The value of a fixed-size field; any other size means a damaged or forged link */
+function exactValue(record: TlvRecord, size: number, name: string): Uint8Array {
+  assertConsumed(size, record.value, name)
+  return record.value
+}
+
+function assertConsumed(consumed: number, value: Uint8Array, name: string): void {
+  if (consumed !== value.length) {
+    throw new Error(`Invalid ${name} length: ${value.length} bytes, expected ${consumed}`)
+  }
 }
 
 /** Decode 20 raw bytes to 0x-prefixed hex address */
@@ -72,6 +80,9 @@ function unpackItems(data: Uint8Array): Invoice['items'] {
     // description
     const descLenResult = readVarInt(data, offset)
     offset += descLenResult.bytesRead
+    if (offset + descLenResult.value > data.length) {
+      throw new Error(`Truncated description of item ${i}`)
+    }
     const descBytes = data.slice(offset, offset + descLenResult.value)
     offset += descLenResult.value
     const description = decodeUtf8(reverseDict(descBytes))
@@ -88,6 +99,7 @@ function unpackItems(data: Uint8Array): Invoice['items'] {
 
     items.push({ description, quantity, rate })
   }
+  assertConsumed(offset, data, 'items')
   return items
 }
 
@@ -167,21 +179,24 @@ export async function decodeInvoice(compressed: string): Promise<Invoice> {
 
     // chainId: dict code for known chains, raw varint for unknown
     const chainIdResult = decodeChainId(chainIdRecord.value, 0)
+    assertConsumed(chainIdResult.bytesRead, chainIdRecord.value, 'chainId')
     const networkId = chainIdResult.chainId
 
+    const issuedAtBytes = exactValue(issuedAtRecord, 4, 'issuedAt')
     const issuedAt =
-      ((issuedAtRecord.value[0]! << 24) |
-        (issuedAtRecord.value[1]! << 16) |
-        (issuedAtRecord.value[2]! << 8) |
-        issuedAtRecord.value[3]!) >>> 0
+      ((issuedAtBytes[0]! << 24) |
+        (issuedAtBytes[1]! << 16) |
+        (issuedAtBytes[2]! << 8) |
+        issuedAtBytes[3]!) >>> 0
 
     // dueAt: delta from issuedAt (varint)
     const dueDeltaResult = readVarInt(dueAtRecord.value, 0)
+    assertConsumed(dueDeltaResult.bytesRead, dueAtRecord.value, 'dueAt')
     const dueAt = issuedAt + dueDeltaResult.value
 
-    const decimals = decimalsRecord.value[0]!
+    const decimals = exactValue(decimalsRecord, 1, 'decimals')[0]!
 
-    const fromWalletAddress = bytesToAddress(fromWalletRecord.value)
+    const fromWalletAddress = bytesToAddress(exactValue(fromWalletRecord, 20, 'fromWallet'))
 
     // Currency: prefix 0x00=dict, 0x01=raw
     let currency: string
@@ -213,6 +228,7 @@ export async function decodeInvoice(compressed: string): Promise<Invoice> {
 
     // Total: read as-is — it IS the final payment amount (may include magicDust)
     const totalResult = readMantissa(totalRecord.value, 0)
+    assertConsumed(totalResult.bytesRead, totalRecord.value, 'total')
     const totalAtomic = totalResult.value
     const total = totalAtomic.toString()
 
@@ -268,7 +284,7 @@ export async function decodeInvoice(compressed: string): Promise<Invoice> {
 
     const clientWalletRecord = findRecord(allRecords, TlvType.CLIENT_WALLET)
     const clientWalletAddress = clientWalletRecord
-      ? bytesToAddress(clientWalletRecord.value)
+      ? bytesToAddress(exactValue(clientWalletRecord, 20, 'clientWallet'))
       : undefined
 
     const notesRecord = findRecord(allRecords, TlvType.NOTES)

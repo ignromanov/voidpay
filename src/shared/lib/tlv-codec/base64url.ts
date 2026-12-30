@@ -1,3 +1,5 @@
+import { MAX_INFLATE_SIZE } from './types'
+
 /**
  * Base64url Encoding/Decoding (RFC 4648 §5)
  * Alphabet: A-Za-z0-9-_ (URL-safe, no padding)
@@ -17,9 +19,13 @@ export function encodeBase64url(bytes: Uint8Array): string {
 
 /**
  * Decodes an unpadded Base64url string (RFC 4648 §5, no `=` padding — see docs/codec-v1-format.md) to Uint8Array.
+ * Input that would decode to more than `maxBytes` is rejected before decoding.
  */
-export function decodeBase64url(str: string): Uint8Array {
+export function decodeBase64url(str: string, maxBytes = MAX_INFLATE_SIZE): Uint8Array {
   if (str.length === 0) return new Uint8Array(0)
+  if (str.length > Math.ceil((maxBytes * 4) / 3)) {
+    throw new Error(`Base64url input exceeds max ${maxBytes} bytes`)
+  }
   if (!/^[A-Za-z0-9_-]+$/.test(str)) {
     throw new Error('Invalid Base64url: illegal characters')
   }

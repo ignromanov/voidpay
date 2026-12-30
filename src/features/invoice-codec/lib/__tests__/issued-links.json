@@ -1,0 +1,160 @@
+[
+  {
+    "name": "all fields, tax, discount and token",
+    "link": "VoEb4wEAZJGuGrULKGfrYfDpAWtbC7MCicMWQnbBb8fTf7CDHQ51smCTROa8wIdqUkGWjZtdfn2Vm-zahWelA9Psfserr5yiKALR8mPeCw7_X3hevTJnIP15xcreC1Z1e8Uwtb_SNKi8x4sVa1-sGAEcODyn-fB6KG8pp4ELKOzClgs7vkFxYeeFvQllQTtenHNACDioxJh6G9MDFiMWU-ZcTrNJgoMd3MDLy4srV1cdWWkWawwiXlX--T9vz4EhE6d84ln2mN2K4P3u_cSA4MP8WQOUTfkUQQqoXoywA3F7IMAV8MHCaftebz_Yj8vrMf0IgRAozctxkydtnn-IZHN7cICD6nLI6U8HrPuwaTXJYtkSAhZwrg77OY88emrkgztXUyh-DxHI3hcCMX8svvVj9ZbbpzeRWIx6CEAAEnkPWiqjAINQqUjxDk_KsK-zr4-XlVwc4Fc470Pcj49Pm-P3tY18OEhBeilRXHK2k7eavff_y3OHvonZJrjwpXr0lsZ3JvniA8J9-91C-VHI6Jc5dJuTckKscu2PhxZUpjc",
+    "invoice": {
+      "invoiceId": "INV-6",
+      "issuedAt": 1761235225,
+      "dueAt": 1761321625,
+      "notes": "x設計 .com Ünï bob@gmail.com \n https:// bob@gmail.com \n дизайн дизайн Payment 設計 100% .com consulting Invoice 100% 設計 Invoice Ünï ",
+      "networkId": 8453,
+      "currency": "USDC",
+      "tokenAddress": "0x618e9b62d7aa3113d6d0e660815129fb4a18d4ca",
+      "decimals": 0,
+      "from": {
+        "name": "xdevelopment development ",
+        "walletAddress": "0x1865c4a921481e3d00ea64fcff9ebcc0849194f2",
+        "email": "a.b@gmail.com",
+        "physicalAddress": "xbob@gmail.com INV- ﻿ 100% 設計 https:// 🚀 bob@gmail.com ",
+        "phone": "+1 555",
+        "taxId": "T6"
+      },
+      "client": {
+        "name": "xbob@gmail.com ",
+        "walletAddress": "0xc636a0c3ffa1cf18a9578103f3a8a97ba0aa76ea",
+        "email": "z@yahoo.com",
+        "physicalAddress": "x🚀 a@outlook.com Invoice consulting 設計 "
+      },
+      "items": [
+        {
+          "description": "xhttps:// Invoice bob@gmail.com ",
+          "quantity": 1,
+          "rate": "5564022327570250000000000"
+        },
+        {
+          "description": "xÜnï https:// consulting ",
+          "quantity": 0.25,
+          "rate": "85429990331376900000000"
+        },
+        {
+          "description": "x.com .com 🚀 ",
+          "quantity": 1e-09,
+          "rate": "7538141015701990000000"
+        },
+        {
+          "description": "x.com https:// Payment ",
+          "quantity": 0.333333333,
+          "rate": "35039114968403700"
+        },
+        {
+          "description": "x﻿ bob@gmail.com consulting ",
+          "quantity": 99999,
+          "rate": "785453796752474000000"
+        }
+      ],
+      "tax": "8.875%",
+      "discount": "5",
+      "total": "7444107535967700000000"
+    }
+  },
+  {
+    "name": "text outside ASCII",
+    "link": "VgEPARUBYpLmFYmut6fmhglqfIInw0unPWcCAgAFBARqJdLZBgSA54QPCAEAChQu4tGqfKVvVcZQy5o3GWxywM1r7QwFAcOEw5YOKwIJeGECIGECIA8gAJ-NBumrqoLiwFELCXgOIAYg77u_IAkB54jU7OjLdAkQDXjwn5qAIOioreioiCASA3gOIBMGOC44NzUlFBBj0qnJCj3GsKSNmzz0kjMCFgdJTlYtMTIyGAjw85KynP57BR8ghTN3F2Z8DCKJqRkp9iZHUIzf_bDnsypCks_XliTVdCk",
+    "invoice": {
+      "invoiceId": "INV-122",
+      "issuedAt": 1780863705,
+      "dueAt": 1812399705,
+      "networkId": 8453,
+      "currency": "ÄÖ",
+      "tokenAddress": "0x6292e61589aeb7a7e686096a7c8227c34ba73d67",
+      "decimals": 0,
+      "from": {
+        "name": "x🚀 設計 ",
+        "walletAddress": "0x2ee2d1aa7ca56f55c650cb9a37196c72c0cd6bed"
+      },
+      "client": {
+        "name": "xconsulting "
+      },
+      "items": [
+        {
+          "description": "xa@outlook.com a@outlook.com INV- ",
+          "quantity": 99999,
+          "rate": "35846710221770500000000000"
+        },
+        {
+          "description": "xconsulting Invoice ﻿ ",
+          "quantity": 1e-09,
+          "rate": "512778520822887000000000"
+        }
+      ],
+      "tax": "8.875%",
+      "total": "54529666926027200000"
+    }
+  },
+  {
+    "name": "a chain without a dictionary code",
+    "link": "VgESAgYB_____w8DFF2ef8gleOgHhB8vhDsntaMOcK_zBARpYsv8BgOAowUIARIKFAy3KPoJS9J5cP2cRQYctfoht6XJDAQBWlpaDQJ6BA4sAg546Kit6KiIIO-7vyAHIAEZvYWB5J-EKQYHeAogDSAJIAIZnema7ODWdQkQCHgGIDEwMCUgEQ94CSAHIA0gMTAwJSBhAiASA3gNIBMGOC44NzUlFBBgP7fiEksxJRYeVGw-r1nQFQE1FgdJTlYtMTE0GAns8_3X_b3ZAQIfIJCOIlFroZthqhxyEawSFrBTdnc7_JaVdeowKtX1tdyS",
+    "invoice": {
+      "invoiceId": "INV-114",
+      "issuedAt": 1768082428,
+      "dueAt": 1768168828,
+      "networkId": 4294967295,
+      "currency": "ZZZ",
+      "decimals": 18,
+      "from": {
+        "name": "xInvoice 100% ",
+        "walletAddress": "0x0cb728fa094bd27970fd9c45061cb5fa21b7a5c9"
+      },
+      "client": {
+        "name": "xdevelopment ",
+        "walletAddress": "0x5d9e7fc82578e807841f2f843b27b5a30e70aff3",
+        "email": "z@yahoo.com",
+        "physicalAddress": "x.com Payment development 100% a@outlook.com "
+      },
+      "items": [
+        {
+          "description": "x設計 ﻿ Payment ",
+          "quantity": 2.5,
+          "rate": "180465877140157000000"
+        },
+        {
+          "description": "x\n development .com ",
+          "quantity": 0.25,
+          "rate": "517552376034461000000000"
+        }
+      ],
+      "tax": "8.875%",
+      "discount": "5",
+      "total": "95650577589706800"
+    }
+  },
+  {
+    "name": "due date before the issue date, wrapped by the old encoder",
+    "link": "VgEPAgIABAQEaJRncgYBfwgBEgoU7zDibejZqVBRFYwnIKLqmYiaDqMMBQHDhMOWDiABD3joqK3oqIgg8J-agCAHIAnVhvmeAZ7AobfDoc4BBhAFeAcgBiASA3gOIBMGOC44NzUlFBB5qXU6ZQ4IWfQA9tSPYE3CFQE1FgdJTlYtMTM1GAiPpf_ytd4CAx8gllrLIrDWbcNVOSai6nSyJf52XkACvrrvg7tlytEbL8g",
+    "invoice": {
+      "invoiceId": "INV-135",
+      "issuedAt": 1754556274,
+      "dueAt": 1754556401,
+      "networkId": 137,
+      "currency": "ÄÖ",
+      "decimals": 18,
+      "from": {
+        "name": "xPayment Invoice ",
+        "walletAddress": "0xef30e26de8d9a95051158c2720a2ea99889a0ea3"
+      },
+      "client": {
+        "name": "xconsulting "
+      },
+      "items": [
+        {
+          "description": "x設計 🚀 Payment ",
+          "quantity": 0.333333333,
+          "rate": "907149553721374000000"
+        }
+      ],
+      "tax": "8.875%",
+      "discount": "5",
+      "total": "12040376668815000"
+    }
+  }
+]

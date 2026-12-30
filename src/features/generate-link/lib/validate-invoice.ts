@@ -19,13 +19,13 @@ const URL_SIZE_LIMIT = 2000
 const URL_SIZE_WARNING_THRESHOLD = 1800
 
 /**
- * Whether the URL can carry this quantity unchanged. The codec keeps 9 decimals in a
- * 32-bit integer, so e.g. 4.333333333 wraps around and the payer would see another number.
+ * Whether the URL can carry this quantity unchanged. The codec keeps 9 decimals and
+ * throws on what a double cannot hold exactly, so e.g. 1/3 would reach the payer rounded.
  */
 function survivesEncoding(quantity: number): boolean {
   const buf: number[] = []
-  writeQuantity(buf, quantity)
   try {
+    writeQuantity(buf, quantity)
     return readQuantity(new Uint8Array(buf), 0).value === quantity
   } catch {
     return false
