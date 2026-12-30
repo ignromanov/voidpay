@@ -105,6 +105,10 @@ export function verifyErc20Receipt(
     }
   })
 
+  // Batch payouts (Safe, Multisend) can pay one recipient several times in a single
+  // transaction, so an exact match in any log wins over an earlier mismatch.
+  let mismatch: bigint | undefined
+
   for (const log of tokenLogs) {
     try {
       const decoded = decodeEventLog({
@@ -125,15 +129,22 @@ export function verifyErc20Receipt(
         return { verified: true, actualAmount, expectedAmount }
       }
 
-      // W3-004: mention fee-on-transfer when actual < expected
-      const error =
-        actualAmount < expectedAmount
-          ? `Amount mismatch: expected ${formatAmount(expectedAmount.toString(), decimals)} ${tokenSymbol}, got ${formatAmount(actualAmount.toString(), decimals)} ${tokenSymbol}. This may be a fee-on-transfer token.`
-          : `Amount mismatch: expected ${formatAmount(expectedAmount.toString(), decimals)} ${tokenSymbol}, got ${formatAmount(actualAmount.toString(), decimals)} ${tokenSymbol}`
-
-      return { verified: false, actualAmount, expectedAmount, error }
+      mismatch ??= actualAmount
     } catch {
       continue
+    }
+  }
+
+  if (mismatch !== undefined) {
+    const expected = formatAmount(expectedAmount.toString(), decimals)
+    const actual = formatAmount(mismatch.toString(), decimals)
+    // W3-004: mention fee-on-transfer when actual < expected
+    const hint = mismatch < expectedAmount ? '. This may be a fee-on-transfer token.' : ''
+    return {
+      verified: false,
+      actualAmount: mismatch,
+      expectedAmount,
+      error: `Amount mismatch: expected ${expected} ${tokenSymbol}, got ${actual} ${tokenSymbol}${hint}`,
     }
   }
 

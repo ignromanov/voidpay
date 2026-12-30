@@ -2,8 +2,11 @@ import { isValidHexBlock, json } from './validate'
 import type { TransfersRequest } from './validate'
 import { stripTransfer } from './strip-transfer'
 
-/** W3-015: hardcoded server-side, never from client */
-const MAX_COUNT = '0x14'
+/**
+ * W3-015: hardcoded server-side, never from client.
+ * 100 newest transfers: with 20, a cheap run of dust on an L2 could push a payment out of sight.
+ */
+const MAX_COUNT = '0x64'
 /** Upstream budgets; each signal also covers reading the body. */
 const HEAD_TIMEOUT_MS = 2_000
 const TRANSFERS_TIMEOUT_MS = 5_000

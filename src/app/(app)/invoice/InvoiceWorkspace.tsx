@@ -141,7 +141,7 @@ function InvoiceWorkspaceReady({ invoice, view }: InvoiceWorkspaceReadyProps) {
       )}
 
       <div className="relative z-10 h-full w-full" data-network={networkId}>
-        <StatusBadge status={panelStatus} isSyncing={isSyncing} />
+        <StatusBadge status={panelStatus} finalized={finalized} isSyncing={isSyncing} />
 
         {/* Invoice Preview */}
         <div

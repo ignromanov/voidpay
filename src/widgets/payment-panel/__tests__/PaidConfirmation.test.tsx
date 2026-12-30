@@ -39,6 +39,14 @@ describe('PaidConfirmation', () => {
     expect(screen.getByText('Payment Successful')).toBeDefined()
   })
 
+  it.each([
+    [true, 'Finalized'],
+    [false, 'Finalizing…'],
+  ])('with finalized=%s says "%s"', (finalized, label) => {
+    render(<PaidConfirmation {...defaultProps} finalized={finalized} />)
+    expect(screen.getByText(label)).toBeDefined()
+  })
+
   it('renders fallback subtitle when paidAt is not provided', () => {
     render(<PaidConfirmation {...defaultProps} />)
     expect(screen.getByText('Funds have been sent on-chain')).toBeDefined()

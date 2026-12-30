@@ -118,6 +118,22 @@ describe('verifyErc20Receipt', () => {
     expect(result.error).toBeUndefined()
   })
 
+  it('finds the exact payment among several transfers to the recipient (batch payout)', () => {
+    const log = (amount: bigint) =>
+      makeTransferLog({ address: TOKEN_ADDRESS, from: SENDER, to: RECIPIENT, amount })
+    const logs = [log(5n), log(1_000_042n), log(7n)]
+
+    expect(verifyErc20Receipt({ logs }, TOKEN_ADDRESS, RECIPIENT, 1_000_042n).verified).toBe(true)
+  })
+
+  it('does not add up several transfers, and reports the first one', () => {
+    const log = (amount: bigint) =>
+      makeTransferLog({ address: TOKEN_ADDRESS, from: SENDER, to: RECIPIENT, amount })
+    const result = verifyErc20Receipt({ logs: [log(400n), log(600n)] }, TOKEN_ADDRESS, RECIPIENT, 1000n)
+    expect(result).toMatchObject({ verified: false, actualAmount: 400n })
+    expect(result.error).toContain('fee-on-transfer')
+  })
+
   it('ignores Transfer logs from other contracts (W3-005: strict tokenAddress filter)', () => {
     const amount = 1_000_000n
     const logFromOtherContract = makeTransferLog({

@@ -166,7 +166,7 @@ function PayWorkspaceReady({ invoice, payInvoice }: PayWorkspaceReadyProps) {
 
       <div className="relative z-10 h-full w-full" data-network={networkId}>
         <InAppBrowserGuard />
-        <StatusBadge status={panelStatus} isSyncing={isSyncing} />
+        <StatusBadge status={panelStatus} finalized={finalized} isSyncing={isSyncing} />
 
         {/* Invoice Preview — centered in safe zone */}
         <div

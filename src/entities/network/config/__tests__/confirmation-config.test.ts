@@ -18,7 +18,8 @@ describe('confirmation-config', () => {
       expect(CONFIRMATION_CONFIG[1]?.finalizationTimeoutMs).toBe(60 * 60_000)     // 60 min
       expect(CONFIRMATION_CONFIG[42161]?.finalizationTimeoutMs).toBe(30 * 60_000) // 30 min
       expect(CONFIRMATION_CONFIG[10]?.finalizationTimeoutMs).toBe(30 * 60_000)
-      expect(CONFIRMATION_CONFIG[137]?.finalizationTimeoutMs).toBe(30 * 60_000)
+      expect(CONFIRMATION_CONFIG[137]?.finalizationTimeoutMs).toBe(60 * 60_000)
+      expect(CONFIRMATION_CONFIG[80002]?.finalizationTimeoutMs).toBe(60 * 60_000)
     })
   })
 

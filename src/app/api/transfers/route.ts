@@ -4,7 +4,7 @@
  *
  * Security markers implemented:
  *   W3-009  response strips lossy value/from/to/asset/blockNum fields
- *   W3-015  maxCount hardcoded server-side ("0x14"), never from client
+ *   W3-015  maxCount hardcoded server-side ("0x64"), never from client
  *   W3-016  toAddress normalised via getAddress() before forwarding
  *
  * Order (#368): Origin gate → Content-Type → rate limit → body parse.
