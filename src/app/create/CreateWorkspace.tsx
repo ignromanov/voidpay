@@ -218,7 +218,7 @@ export function CreateWorkspace() {
       if (d.tax) fieldsUsed.push('tax')
       if (d.discount) fieldsUsed.push('discount')
       if (d.magicDust) fieldsUsed.push('magic_dust')
-      if (useCreatorStore.getState().preferences?.includeOgImage) fieldsUsed.push('og_preview')
+      if (useCreatorStore.getState().preferences?.includeOgImage ?? true) fieldsUsed.push('og_preview')
       if (fieldsUsed.length > 0) {
         track(AnalyticsEvent.INVOICE_FIELD_USAGE, { fields_used: fieldsUsed.join(',') })
       }

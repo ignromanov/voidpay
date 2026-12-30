@@ -9,6 +9,7 @@ vi.mock('next/script', () => ({
       data-testid="umami-script"
       data-exclude-hash={props['data-exclude-hash']}
       data-exclude-search={props['data-exclude-search']}
+      data-before-send={props['data-before-send']}
     />
   ),
 }))
@@ -26,6 +27,15 @@ describe('UmamiScript', () => {
     const script = screen.getByTestId('umami-script')
     expect(script).toHaveAttribute('data-exclude-hash', 'true')
     expect(script).toHaveAttribute('data-exclude-search', 'true')
+  })
+
+  it('names a title sanitizer that exists on window', () => {
+    vi.stubEnv('NODE_ENV', 'production')
+
+    render(<UmamiScript />)
+
+    const name = screen.getByTestId('umami-script').getAttribute('data-before-send') ?? ''
+    expect((window as unknown as Record<string, unknown>)[name]).toBeTypeOf('function')
   })
 
   it('does not render outside production', () => {

@@ -29,7 +29,7 @@ describe('generateMetadata', () => {
         searchParams: Promise.resolve({ og: 'INV-001_100_USDC_arb_Acme' }),
       })
 
-      expect(metadata.title).toBe('Pay 100.00 USDC — Invoice INV-001 | VoidPay')
+      expect(metadata.title).toBe('Pay Invoice | VoidPay')
       expect(metadata.description).toContain('100.00 USDC on ARB')
       expect(metadata.description).toContain('from Acme Corp')
       expect(metadata.description).toContain('Powered by VoidPay')
@@ -52,6 +52,7 @@ describe('generateMetadata', () => {
       })
 
       expect(metadata.twitter).toBeDefined()
+      expect(metadata.twitter?.title).toBe('Pay 100.00 USDC — Invoice INV-001 | VoidPay')
       expect((metadata.twitter as Record<string, unknown>)?.card).toBe('summary_large_image')
     })
 

@@ -95,8 +95,8 @@ export default function PrivacyPage() {
                         <code className="rounded bg-zinc-800 px-1.5 py-0.5 text-amber-400">
                           ?og=
                         </code>{' '}
-                        parameter contains only: invoice ID, amount, currency, network, and sender
-                        name.
+                        parameter contains only: invoice ID, amount, currency, network, sender
+                        name, recipient name, and due date.
                         <strong className="text-zinc-200">
                           {' '}
                           This is the only invoice data the application reads
@@ -117,8 +117,8 @@ export default function PrivacyPage() {
                     hash fragment is never transmitted (RFC 3986) and stays out of all server-side
                     logs. The{' '}
                     <code className="rounded bg-zinc-800 px-1.5 py-0.5 text-amber-400">?og=</code>{' '}
-                    token, however, exposes invoice ID, amount, currency, network, and sender name
-                    to edge request processing if included.{' '}
+                    token, however, exposes invoice ID, amount, currency, network, sender name,
+                    recipient name, and due date to edge request processing if included.{' '}
                     <strong className="text-zinc-200">
                       To avoid this exposure entirely, share the bare invoice link — the social
                       preview will be omitted.

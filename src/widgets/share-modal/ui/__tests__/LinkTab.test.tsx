@@ -86,11 +86,17 @@ describe('LinkTab', () => {
     expect(onOgToggle).toHaveBeenCalledWith(false)
   })
 
-  it('renders positive privacy hint', () => {
+  it('says nothing is sent only when the preview is off', () => {
+    renderWithUser({ ...DEFAULT_PROPS, includeOg: false })
+    expect(screen.getByText('Privacy by design.')).toBeInTheDocument()
+    expect(screen.getByText(/We can't see it/)).toBeInTheDocument()
+  })
+
+  it('says the preview details reach the server when the preview is on', () => {
     renderWithUser()
-    expect(screen.getByText(/privacy by design/i)).toBeInTheDocument()
-    expect(screen.getByText(/no servers/i)).toBeInTheDocument()
-    expect(screen.getByText(/can't see it/i)).toBeInTheDocument()
+    expect(screen.getByText('Privacy by design.')).toBeInTheDocument()
+    expect(screen.queryByText(/We can't see it/)).not.toBeInTheDocument()
+    expect(screen.getByText(/preview details above are sent to our server/)).toBeInTheDocument()
   })
 
   it('shows Copied state with emerald styling when copied=true', () => {

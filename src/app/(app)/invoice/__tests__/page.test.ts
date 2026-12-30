@@ -29,11 +29,13 @@ describe('Invoice page metadata', () => {
     expect(metadata.robots).toEqual({ index: false, follow: false })
   })
 
-  it('includes invoice ID in title when OG provided', async () => {
+  it('keeps the page title static and puts the invoice ID in the social tags only', async () => {
     const metadata = await generateMetadata({
       searchParams: Promise.resolve({ og: 'INV-001_100_USDC_arb_Acme' }),
     })
-    expect(metadata.title).toContain('INV-001')
+    expect(metadata.title).toBe('Track Invoice | VoidPay')
+    expect(metadata.openGraph?.title).toBe('Invoice INV-001 | VoidPay')
+    expect(metadata.twitter?.title).toBe('Invoice INV-001 | VoidPay')
   })
 
   it('returns default title when no OG param', async () => {

@@ -62,8 +62,9 @@ export function OgImageCheckbox({ className }: OgImageCheckboxProps) {
         {includeOgImage ? (
           <Text variant="tiny" className="leading-tight">
             Shows invoice preview when sharing on{' '}
-            <strong className="text-zinc-400">Twitter, Telegram, etc</strong>. Includes minimal
-            public metadata.
+            <strong className="text-zinc-400">Twitter, Telegram, etc</strong>. Puts
+            invoice ID, amount, currency, network, names &amp; due date in the link where servers can
+            read them.
           </Text>
         ) : (
           <div className="flex items-start gap-2">
