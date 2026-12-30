@@ -12,7 +12,6 @@ export type RpcMethod =
   | 'eth_feeHistory'
   | 'eth_estimateGas'
   | 'eth_getTransactionCount'
-  | 'eth_sendRawTransaction'
   | 'eth_getTransactionByHash'
   | 'eth_getTransactionReceipt'
   | 'eth_getBlockByNumber'

@@ -177,7 +177,6 @@ describe('proxyRequest — all allowed methods pass through', () => {
     'eth_feeHistory',
     'eth_estimateGas',
     'eth_getTransactionCount',
-    'eth_sendRawTransaction',
     'eth_getTransactionByHash',
     'eth_getTransactionReceipt',
     'eth_getBlockByNumber',
@@ -194,4 +193,28 @@ describe('proxyRequest — all allowed methods pass through', () => {
       expect(result.response.error?.code).not.toBe(-32601)
     })
   }
+})
+
+describe('proxyRequest — upstream payload', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('does not forward eth_sendRawTransaction', async () => {
+    const fetchSpy = vi.spyOn(global, 'fetch')
+    const { proxyRequest } = await import('../proxy')
+    const result = await proxyRequest(makeRequest('eth_sendRawTransaction'), 1)
+    expect(result.response.error?.code).toBe(-32601)
+    expect(fetchSpy).not.toHaveBeenCalled()
+  })
+
+  it('sends only jsonrpc, id, method and params', async () => {
+    const fetchSpy = vi.spyOn(global, 'fetch').mockResolvedValueOnce(makeJsonResponse('0x1'))
+    const { proxyRequest } = await import('../proxy')
+    const request = { ...makeRequest('eth_chainId'), extra: 'x', padding: 'y' }
+    await proxyRequest(request, 1)
+
+    const sent = JSON.parse(String(fetchSpy.mock.calls[0]?.[1]?.body))
+    expect(Object.keys(sent).sort()).toEqual(['id', 'jsonrpc', 'method', 'params'])
+  })
 })

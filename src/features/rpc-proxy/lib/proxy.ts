@@ -3,27 +3,9 @@
  * Feature: 004-rpc-proxy-failover
  */
 
-import type { JsonRpcRequest, JsonRpcResponse, ProxyResult, RpcMethod } from '../model/types'
+import type { JsonRpcRequest, JsonRpcResponse, ProxyResult } from '../model/types'
 import { loadRpcConfig, validateServerSideOnly } from './config'
-
-// Allowlist of permitted RPC methods (security requirement FR-019)
-const ALLOWED_METHODS = new Set<RpcMethod>([
-  'eth_blockNumber',
-  'eth_call',
-  'eth_getBalance',
-  'eth_getGasPrice',
-  'eth_maxPriorityFeePerGas',
-  'eth_feeHistory',
-  'eth_estimateGas',
-  'eth_getTransactionCount',
-  'eth_sendRawTransaction',
-  'eth_getTransactionByHash',
-  'eth_getTransactionReceipt',
-  'eth_getBlockByNumber',
-  'eth_getCode',
-  'eth_chainId',
-  'net_version',
-] as const)
+import { isAllowedMethod } from './validate-request'
 
 /**
  * Proxy an RPC request with automatic failover
@@ -37,8 +19,8 @@ export async function proxyRequest(
 ): Promise<ProxyResult> {
   validateServerSideOnly()
 
-  // Validate method is allowlisted
-  if (!ALLOWED_METHODS.has(request.method as RpcMethod)) {
+  // Second line of defence: the route already validates the body with parseRpcRequest
+  if (!isAllowedMethod(request.method)) {
     const requestId = generateRequestId()
     return {
       response: {
@@ -113,6 +95,11 @@ function describeProviderError(error: unknown): string {
   return 'UnknownError'
 }
 
+/** Known keys only: extra keys from the client never reach a paid provider */
+function serializeRequest({ id, method, params }: JsonRpcRequest): string {
+  return JSON.stringify({ jsonrpc: '2.0', id, method, params })
+}
+
 /**
  * Fetch from a specific RPC provider with timeout
  */
@@ -130,7 +117,7 @@ async function fetchProvider(
       headers: {
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify(request),
+      body: serializeRequest(request),
       signal: controller.signal,
     })
 

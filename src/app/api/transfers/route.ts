@@ -11,9 +11,9 @@
  */
 
 import { ALCHEMY_NETWORK_SLUG } from '@/entities/network'
-import { checkRateLimit, limitResponse, passesOriginGate } from '@/shared/lib/edge-guard'
+import { checkRateLimit, isJsonContentType, limitResponse, passesOriginGate } from '@/shared/lib/edge-guard'
 import { fetchHead, fetchTransfers } from './alchemy'
-import { isJsonContentType, json, parseTransfersRequest } from './validate'
+import { json, parseTransfersRequest } from './validate'
 import { isPlausibleHead, resolveFromBlock } from './window'
 
 export const runtime = 'nodejs'

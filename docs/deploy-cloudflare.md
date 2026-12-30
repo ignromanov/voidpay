@@ -95,7 +95,7 @@ Do not replace it with a static redirect: dynamic `?og=` previews must keep work
 
 Target: `https://voidpay.xyz` (`workers_dev` and `preview_urls` are disabled).
 
-- [ ] `POST /api/rpc` valid request: 200. Over limit: 429 with `Retry-After`. Upstash unreachable: 503 (fail-closed).
+- [ ] `POST /api/rpc` valid request: 200. Wrong Content-Type: 415, body over 16 KB: 413, bad JSON-RPC or chain: 400. Over limit: 429 with `Retry-After`. Upstash unreachable: 503 (fail-closed).
 - [ ] Spoofed `X-Real-IP` varied ×101 requests from one client: 429 (limiter keys on `cf-connecting-ip`).
 - [ ] `POST /api/transfers` with cross-site `Origin`: 403.
 - [ ] `?mock=` query ignored in production mode (no mock RPC responses).

@@ -8,14 +8,44 @@
  * - Rate limiting (100 req/min per IP, fail-closed via shared/lib/edge-guard)
  * - Mock mode for development (never in production)
  *
- * Order: Origin gate → rate limit → body parse.
+ * Order: Origin gate → Content-Type → rate limit → body size → JSON-RPC shape → chainId.
  */
 
 import { NextRequest, NextResponse } from 'next/server'
-import type { JsonRpcRequest, JsonRpcResponse } from '@/features/rpc-proxy'
-import { checkRateLimit, limitResponse, passesOriginGate, rateLimitHeaders } from '@/shared/lib/edge-guard'
+import { ALL_CHAIN_IDS_SET } from '@/entities/network'
+import type { JsonRpcResponse } from '@/features/rpc-proxy'
+import {
+  checkRateLimit,
+  isJsonContentType,
+  limitResponse,
+  passesOriginGate,
+  rateLimitHeaders,
+  readTextWithLimit,
+} from '@/shared/lib/edge-guard'
 
 export const runtime = 'nodejs'
+
+/** The app's largest calls are a few KB */
+const MAX_BODY_BYTES = 16 * 1024
+
+function rpcError(
+  status: number,
+  code: number,
+  message: string,
+  { id = null, headers = {} }: { id?: JsonRpcResponse['id']; headers?: Record<string, string> } = {}
+): NextResponse {
+  const body: JsonRpcResponse = { jsonrpc: '2.0', error: { code, message }, id }
+  return NextResponse.json(body, { status, headers })
+}
+
+/** undefined = not valid JSON (JSON itself has no undefined) */
+function parseJson(text: string): unknown {
+  try {
+    return JSON.parse(text)
+  } catch {
+    return undefined
+  }
+}
 
 /**
  * POST /api/rpc
@@ -24,94 +54,48 @@ export const runtime = 'nodejs'
 export async function POST(request: NextRequest): Promise<NextResponse> {
   // Same-origin policy (production only) — no ACAO, the API is not cross-origin
   if (!passesOriginGate(request.headers)) {
-    return NextResponse.json(
-      {
-        jsonrpc: '2.0',
-        error: {
-          code: -32600,
-          message: 'Invalid origin',
-        },
-        id: null,
-      } as JsonRpcResponse,
-      { status: 403 }
-    )
+    return rpcError(403, -32600, 'Invalid origin')
+  }
+
+  if (!isJsonContentType(request.headers.get('content-type'))) {
+    return rpcError(415, -32600, 'Content-Type must be application/json')
   }
 
   // Rate limit before reading the body; applies to mock mode too
   const rateLimit = await checkRateLimit('rpc', request.headers)
   const blocked = limitResponse(rateLimit)
   if (blocked) {
-    return NextResponse.json(
-      {
-        jsonrpc: '2.0',
-        error:
-          blocked.status === 503
-            ? { code: -32603, message: 'Service temporarily unavailable. Please try again later.' }
-            : { code: 429, message: 'Rate limit exceeded. Please try again later.' },
-        id: null,
-      } as JsonRpcResponse,
-      { status: blocked.status, headers: blocked.headers }
-    )
+    return blocked.status === 503
+      ? rpcError(503, -32603, 'Service temporarily unavailable. Please try again later.', blocked)
+      : rpcError(429, 429, 'Rate limit exceeded. Please try again later.', blocked)
   }
 
   try {
-    // Parse request body
-    const body = (await request.json()) as JsonRpcRequest
+    const text = await readTextWithLimit(request, MAX_BODY_BYTES)
+    if (text === null) return rpcError(413, -32600, 'Request body too large')
 
-    // Basic JSON-RPC 2.0 validation
-    if (!body.jsonrpc || body.jsonrpc !== '2.0') {
-      return NextResponse.json(
-        {
-          jsonrpc: '2.0',
-          error: {
-            code: -32600,
-            message: 'Invalid Request: jsonrpc must be "2.0"',
-          },
-          id: body.id || null,
-        } as JsonRpcResponse,
-        { status: 400 }
-      )
-    }
+    const body = parseJson(text)
+    if (body === undefined) return rpcError(400, -32700, 'Parse error: invalid JSON')
 
-    if (!body.method) {
-      return NextResponse.json(
-        {
-          jsonrpc: '2.0',
-          error: {
-            code: -32600,
-            message: 'Invalid Request: method is required',
-          },
-          id: body.id || null,
-        } as JsonRpcResponse,
-        { status: 400 }
-      )
-    }
+    const { getMockMode, handleMockRequest, parseRpcRequest, proxyRequest, shouldUseMock } = await import(
+      '@/features/rpc-proxy'
+    )
 
-    // Extract chainId from query params (default to Ethereum mainnet)
+    const parsed = parseRpcRequest(body)
+    if (!parsed.ok) return rpcError(400, parsed.error.code, parsed.error.message, { id: parsed.id })
+    const rpcRequest = parsed.request
+
+    // chainId comes from the query string (default: Ethereum mainnet)
     const url = new URL(request.url)
-    const chainIdParam = url.searchParams.get('chainId')
-    const chainId = chainIdParam ? Number(chainIdParam) : 1
-
-    if (Number.isNaN(chainId) || !Number.isInteger(chainId) || chainId <= 0) {
-      return NextResponse.json(
-        {
-          jsonrpc: '2.0',
-          error: {
-            code: -32602,
-            message: `Invalid chainId parameter: must be a positive integer`,
-          },
-          id: body.id || null,
-        } as JsonRpcResponse,
-        { status: 400 }
-      )
+    const chainId = Number(url.searchParams.get('chainId') ?? 1)
+    if (!ALL_CHAIN_IDS_SET.has(chainId)) {
+      return rpcError(400, -32602, 'Invalid chainId parameter: unsupported chain', { id: rpcRequest.id })
     }
 
     // Check if mock mode should be enabled
-    const { shouldUseMock, getMockMode, handleMockRequest } = await import('@/features/rpc-proxy')
-
     if (shouldUseMock(url)) {
       const mockMode = getMockMode(url)
-      const mockResponse = await handleMockRequest(body, mockMode, chainId)
+      const mockResponse = await handleMockRequest(rpcRequest, mockMode, chainId)
 
       return NextResponse.json(mockResponse, {
         status: mockResponse.error ? 400 : 200,
@@ -123,11 +107,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       })
     }
 
-    // Import proxy logic dynamically to avoid bundling in client
-    const { proxyRequest } = await import('@/features/rpc-proxy')
-
     // Proxy the request with automatic failover
-    const result = await proxyRequest(body, chainId)
+    const result = await proxyRequest(rpcRequest, chainId)
 
     const budgetHeaders = rateLimitHeaders(rateLimit)
 
@@ -155,17 +136,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     })
   } catch (error) {
     console.error('RPC proxy error:', error instanceof Error ? error.name : 'UnknownError')
-    return NextResponse.json(
-      {
-        jsonrpc: '2.0',
-        error: {
-          code: -32603,
-          message: 'Internal server error',
-        },
-        id: null,
-      } as JsonRpcResponse,
-      { status: 500 }
-    )
+    return rpcError(500, -32603, 'Internal server error')
   }
 }
 

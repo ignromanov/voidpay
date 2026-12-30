@@ -4,3 +4,4 @@ export { checkRateLimit, limitResponse, rateLimitHeaders, isRedisHealthy, TRANSF
 export type { RateLimitDecision, RateLimitPolicy, UnavailableCause } from './rate-limit'
 export { clientIp } from './client-ip'
 export { isAllowedOrigin, passesOriginGate } from './origin'
+export { isJsonContentType, readTextWithLimit } from './body'
