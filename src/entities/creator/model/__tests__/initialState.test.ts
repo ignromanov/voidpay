@@ -14,7 +14,7 @@ describe('CREATOR_INITIAL_STATE', () => {
         "lineItems": [],
         "preferences": {},
         "templates": [],
-        "version": 1,
+        "version": 2,
       }
     `)
   })
@@ -93,5 +93,47 @@ describe('migrate() fallback on corrupted input', () => {
     expect(state.lineItems).toEqual(CREATOR_INITIAL_STATE.lineItems)
     expect(state.templates).toEqual(CREATOR_INITIAL_STATE.templates)
     expect(state.idCounter).toEqual(CREATOR_INITIAL_STATE.idCounter)
+  })
+})
+
+describe('link preview becomes opt-in (v1 -> v2)', () => {
+  const rehydrateWith = async (preferences: object, version = 1) => {
+    localStorage.setItem(
+      'voidpay:creator',
+      JSON.stringify({
+        state: {
+          version,
+          activeDraft: null,
+          lineItems: [],
+          templates: [],
+          preferences,
+          idCounter: { currentValue: 7, prefix: 'ACME' },
+        },
+        version,
+      })
+    )
+    await useCreatorStore.persist.rehydrate()
+    return useCreatorStore.getState()
+  }
+
+  it('switches off the former default and keeps everything else', async () => {
+    const state = await rehydrateWith({
+      includeOgImage: true,
+      magicDustEnabled: false,
+      defaultSenderName: 'Acme',
+    })
+
+    expect(state.version).toBe(2)
+    expect(state.preferences).toEqual({
+      includeOgImage: false,
+      magicDustEnabled: false,
+      defaultSenderName: 'Acme',
+    })
+    expect(state.idCounter).toEqual({ currentValue: 7, prefix: 'ACME' })
+  })
+
+  it('keeps a preview the sender turned on after the change', async () => {
+    const state = await rehydrateWith({ includeOgImage: true }, 2)
+    expect(state.preferences.includeOgImage).toBe(true)
   })
 })

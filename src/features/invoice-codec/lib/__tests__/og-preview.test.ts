@@ -113,6 +113,28 @@ describe('og-preview', () => {
       expect(result).toContain('1225') // MMDD format
     })
 
+    it('reads the due date in UTC whatever the local timezone', () => {
+      const previous = process.env.TZ
+      process.env.TZ = 'America/Asuncion'
+      try {
+        const dueAt = Date.UTC(2024, 11, 25) / 1000
+        expect(encodeOGPreview(createMockInvoice({ dueAt }))).toMatch(/_1225$/)
+      } finally {
+        if (previous === undefined) delete process.env.TZ
+        else process.env.TZ = previous
+      }
+    })
+
+    it('keeps fields aligned when a custom token symbol contains an underscore', () => {
+      const encoded = encodeOGPreview(createMockInvoice({ currency: 'MY_TKN' }))
+
+      expect(decodeOGPreview(encoded)).toMatchObject({
+        currency: 'MY-TKN',
+        network: 'arb',
+        from: 'Acme Inc',
+      })
+    })
+
     it('calculates total correctly with multiple items', () => {
       const invoice = createMockInvoice({
         items: [

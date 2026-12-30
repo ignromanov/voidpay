@@ -179,7 +179,9 @@ export function LinkTab({
             Link preview card
           </span>
           <p className="text-xs text-zinc-400">
-            Shares invoice ID, amount, currency, network, names &amp; due date in the link (?og=)
+            {includeOg
+              ? 'Shares invoice ID, amount, currency, network, names & due date in the link (?og=)'
+              : 'Off: chats show a generic VoidPay card. Turn on to add invoice ID, amount, currency, network, names & due date to the link (?og=)'}
           </p>
         </div>
       </label>
@@ -187,7 +189,9 @@ export function LinkTab({
       <div className="flex items-start gap-2 px-1">
         <LockIcon size={12} className="mt-0.5 shrink-0 text-zinc-400" />
         <p className="text-xs leading-relaxed text-zinc-400">
-          <strong className="text-zinc-400">Privacy by design.</strong> Invoice data is encoded in the link. No servers. We can&apos;t see it.
+          <strong className="text-zinc-400">Privacy by design.</strong> {includeOg
+            ? 'The full invoice stays in the part of the link that never leaves the browser. The preview details above are sent to our server to draw the card.'
+            : "Invoice data is encoded in the link. No servers. We can't see it."}
         </p>
       </div>
     </div>

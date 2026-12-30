@@ -193,6 +193,20 @@ describe('importUserData', () => {
       expect(preferences.magicDustEnabled).toBe(false)
     })
 
+    it.each([
+      ['an old backup, where on was the default', 1, false],
+      ['a backup made after the preview became opt-in', 2, true],
+    ])('link preview from %s', async (_label, version, expected) => {
+      useCreatorStore.setState({ preferences: { includeOgImage: false } })
+      const data = withPrefs({ includeOgImage: true, defaultCurrency: 'DAI' })
+
+      await importUserData({ ...data, creator: { ...data.creator, version } })
+
+      const { preferences } = useCreatorStore.getState()
+      expect(preferences.includeOgImage).toBe(expected)
+      expect(preferences.defaultCurrency).toBe('DAI')
+    })
+
     it('keeps valid keys when a sibling key is garbage', async () => {
       await importUserData(withPrefs({ includeOgImage: false, defaultCurrency: 42 }))
 

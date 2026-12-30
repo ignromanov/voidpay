@@ -4,7 +4,7 @@ import { calculateTotalsBigInt, formatAmount } from '@/shared/lib/amount-utils'
 
 /**
  * OG Preview data structure for social sharing.
- * Contains minimal, non-sensitive invoice metadata.
+ * Contains invoice metadata that leaves the browser in the ?og= query string.
  */
 export interface OGPreviewData {
   /** Invoice ID (sanitized, up to 20 chars) */
@@ -25,7 +25,7 @@ export interface OGPreviewData {
 
 /**
  * Encodes minimal invoice metadata for OG preview.
- * Format: id_amount_currency_network[_from][_due]
+ * Format: id_amount_currency_network[_from[_to]][_due]
  *
  * @param invoice The full invoice data
  * @returns URL-safe string for og query parameter
@@ -50,8 +50,8 @@ export function encodeOGPreview(invoice: Invoice): string {
   const total = calculateTotal(invoice)
   parts.push(total)
 
-  // 3. Currency symbol
-  parts.push(invoice.currency)
+  // 3. Currency symbol: protect _ field separator (custom token symbols may contain it)
+  parts.push(invoice.currency.replace(/_/g, '-'))
 
   // 4. Network short code
   const networkCode = NETWORK_CODES[invoice.networkId as NetworkId] ?? String(invoice.networkId)
@@ -74,11 +74,11 @@ export function encodeOGPreview(invoice: Invoice): string {
     }
   }
 
-  // 6. Due date in MMDD format (optional)
+  // 6. Due date in MMDD format (optional). dueAt is midnight UTC, so read it in UTC
   if (invoice.dueAt) {
     const date = new Date(invoice.dueAt * 1000)
-    const mm = String(date.getMonth() + 1).padStart(2, '0')
-    const dd = String(date.getDate()).padStart(2, '0')
+    const mm = String(date.getUTCMonth() + 1).padStart(2, '0')
+    const dd = String(date.getUTCDate()).padStart(2, '0')
     parts.push(`${mm}${dd}`)
   }
 

@@ -5,8 +5,11 @@ import { PayWorkspace } from './PayWorkspace'
 
 const DEFAULT_OG = defaultOgImages()
 
+/** Static on purpose: analytics records document.title, so invoice details must not reach it. */
+const PAGE_TITLE = 'Pay Invoice | VoidPay'
+
 const DEFAULT_METADATA: Metadata = {
-  title: 'Pay Invoice | VoidPay',
+  title: PAGE_TITLE,
   description: 'View and pay crypto invoices securely. No signup required.',
   openGraph: { images: DEFAULT_OG.openGraph },
   twitter: { images: DEFAULT_OG.twitter },
@@ -19,7 +22,8 @@ const DEFAULT_METADATA: Metadata = {
  * OG preview format: id_amount_currency_network[_from][_due]
  * Example: INV-001_100_USDC_arb_Acme_2026-02-15
  *
- * Privacy: Only minimal data is in ?og= param.
+ * Privacy: Only minimal data is in ?og= param. It feeds the social card tags,
+ * never the page <title>.
  * Full invoice data stays in hash fragment (never sent to server).
  */
 export async function generateMetadata({
@@ -46,16 +50,16 @@ export async function generateMetadata({
       preview.from ? `from ${preview.from}` : '',
       preview.to ? `to ${preview.to}` : '',
     ].filter(Boolean).join(' ')
-    const title = `Pay ${preview.amount} ${preview.currency} — Invoice ${preview.id} | VoidPay`
+    const previewTitle = `Pay ${preview.amount} ${preview.currency} — Invoice ${preview.id} | VoidPay`
     const description = `Crypto invoice for ${preview.amount} ${preview.currency} on ${networkDisplayName}${fromTo ? ` ${fromTo}` : ''}. Pay instantly with your wallet — no signup, no KYC. Powered by VoidPay.`
 
     const images = dynamicOgImages(og)
 
     return {
-      title,
+      title: PAGE_TITLE,
       description,
       openGraph: {
-        title,
+        title: previewTitle,
         description,
         type: 'website',
         siteName: 'VoidPay',
@@ -63,7 +67,7 @@ export async function generateMetadata({
       },
       twitter: {
         card: 'summary_large_image',
-        title,
+        title: previewTitle,
         description,
         images: images.twitter,
       },

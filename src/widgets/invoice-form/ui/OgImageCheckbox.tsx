@@ -26,7 +26,7 @@ export function OgImageCheckbox({ className }: OgImageCheckboxProps) {
   // Use shallow comparison to prevent re-renders from unrelated preference changes
   const { includeOgImage, updatePreferences } = useCreatorStore(
     useShallow((s) => ({
-      includeOgImage: s.preferences.includeOgImage ?? true,
+      includeOgImage: s.preferences.includeOgImage ?? false,
       updatePreferences: s.updatePreferences,
     }))
   )
@@ -62,14 +62,15 @@ export function OgImageCheckbox({ className }: OgImageCheckboxProps) {
         {includeOgImage ? (
           <Text variant="tiny" className="leading-tight">
             Shows invoice preview when sharing on{' '}
-            <strong className="text-zinc-400">Twitter, Telegram, etc</strong>. Includes minimal
-            public metadata.
+            <strong className="text-zinc-400">Twitter, Telegram, etc</strong>. Puts
+            invoice ID, amount, currency, network, names &amp; due date in the link where servers can
+            read them.
           </Text>
         ) : (
           <div className="flex items-start gap-2">
             <EyeOffIcon size={12} className="mt-0.5 shrink-0 text-zinc-400" />
             <Text variant="tiny" className="leading-tight text-zinc-400">
-              No preview card when sharing. More private, but less visual appeal in social feeds.
+              Chats show a generic VoidPay card. Invoice details stay out of the link preview.
             </Text>
           </div>
         )}

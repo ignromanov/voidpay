@@ -2,8 +2,11 @@ import type { Metadata } from 'next'
 import { decodeOGPreview } from '@/features/invoice-codec'
 import { InvoiceWorkspace } from './InvoiceWorkspace'
 
+/** Static on purpose: analytics records document.title, so invoice details must not reach it. */
+const PAGE_TITLE = 'Track Invoice | VoidPay'
+
 const DEFAULT_METADATA: Metadata = {
-  title: 'Track Invoice | VoidPay',
+  title: PAGE_TITLE,
   description: 'Track your invoice payment status. No signup required.',
   robots: {
     index: false,
@@ -26,14 +29,14 @@ export async function generateMetadata({
     if (!preview) return DEFAULT_METADATA
 
     const networkDisplayName = preview.network.toUpperCase()
-    const title = `Invoice ${preview.id} | VoidPay`
+    const previewTitle = `Invoice ${preview.id} | VoidPay`
     const description = `${preview.amount} ${preview.currency} on ${networkDisplayName}${preview.from ? ` from ${preview.from}` : ''}`
 
     return {
-      title,
+      title: PAGE_TITLE,
       description,
-      openGraph: { title, description, type: 'website', siteName: 'VoidPay' },
-      twitter: { card: 'summary', title, description },
+      openGraph: { title: previewTitle, description, type: 'website', siteName: 'VoidPay' },
+      twitter: { card: 'summary', title: previewTitle, description },
       robots: { index: false, follow: false },
     }
   } catch {

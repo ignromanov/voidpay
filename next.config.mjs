@@ -68,7 +68,9 @@ const nextConfig = {
           { key: 'X-Content-Type-Options', value: 'nosniff' },
           { key: 'X-Frame-Options', value: 'DENY' },
           { key: 'X-XSS-Protection', value: '1; mode=block' },
-          { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+          // Origin only, on every request: ?og= must not reach the analytics rewrite or our API logs.
+          // Not no-referrer: Formspree and the WalletConnect domain check may read the origin from it.
+          { key: 'Referrer-Policy', value: 'strict-origin' },
           {
             key: 'Permissions-Policy',
             value:

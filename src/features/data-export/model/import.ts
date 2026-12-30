@@ -63,6 +63,20 @@ function pickValidPreferences(raw: unknown): Partial<UserPreferences> {
   return picked as Partial<UserPreferences>
 }
 
+/** Creator store version in which the link preview became opt-in (#442). */
+const OPT_IN_PREVIEW_VERSION = 2
+
+/** Older backups hold `includeOgImage: true` as the former default, not as a choice. */
+function dropFormerPreviewDefault(
+  preferences: Partial<UserPreferences>,
+  creatorVersion: number
+): Partial<UserPreferences> {
+  if (creatorVersion >= OPT_IN_PREVIEW_VERSION || !preferences.includeOgImage) return preferences
+  const rest = { ...preferences }
+  delete rest.includeOgImage
+  return rest
+}
+
 function getAllowedOrigins(): Set<string> {
   const origins = new Set<string>([APP_URLS.base, getAppBaseUrl()])
   if (typeof window !== 'undefined') origins.add(window.location.origin)
@@ -126,7 +140,12 @@ export const importUserData = async (data: unknown): Promise<ImportResult> => {
     historyAdded = 0
 
     // Merge Preferences (overwrite if keys exist in import)
-    creatorStore.updatePreferences(pickValidPreferences(validData.creator.preferences))
+    creatorStore.updatePreferences(
+      dropFormerPreviewDefault(
+        pickValidPreferences(validData.creator.preferences),
+        validData.creator.version
+      )
+    )
 
     // Update ID Counter if imported value is higher
     if (

@@ -6,7 +6,7 @@ import { exportUserData } from '../export'
 describe('exportUserData', () => {
   beforeEach(() => {
     useCreatorStore.setState({
-      version: 1,
+      version: 2,
       activeDraft: null,
       lineItems: [],
       templates: [],
