@@ -15,9 +15,15 @@ describe('StatusBadge', () => {
   })
 
   it('shows status label (not syncing text) when isSyncing=false', () => {
-    render(<StatusBadge status="paid" isSyncing={false} />)
+    render(<StatusBadge status="paid" finalized isSyncing={false} />)
     expect(screen.getByText('Finalized & Paid')).toBeInTheDocument()
     expect(screen.queryByText('Checking status...')).toBeNull()
+  })
+
+  it('does not claim finality before the finalized head covers the payment', () => {
+    render(<StatusBadge status="paid" finalized={false} />)
+    expect(screen.getByText('Paid · Finalizing')).toBeInTheDocument()
+    expect(screen.queryByText('Finalized & Paid')).toBeNull()
   })
 
   it('applies syncing styles when syncing', () => {

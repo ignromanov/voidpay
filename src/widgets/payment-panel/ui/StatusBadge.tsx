@@ -25,13 +25,18 @@ const BADGE_STYLES: Record<InvoiceStatus, { label: string; badge: string; dot: s
   },
 }
 
+/** Paid and past soft confirmations, but the `finalized` head has not covered the block yet */
+const FINALIZING_LABEL = 'Paid · Finalizing'
+
 interface StatusBadgeProps {
   status: InvoiceStatus
+  finalized?: boolean
   isSyncing?: boolean
 }
 
-export function StatusBadge({ status, isSyncing = false }: StatusBadgeProps) {
+export function StatusBadge({ status, finalized = false, isSyncing = false }: StatusBadgeProps) {
   const config = BADGE_STYLES[status]
+  const label = status === 'paid' && !finalized ? FINALIZING_LABEL : config.label
 
   return (
     <div className="pointer-events-none absolute inset-x-0 top-4 z-20 flex justify-center print:hidden">
@@ -54,7 +59,7 @@ export function StatusBadge({ status, isSyncing = false }: StatusBadgeProps) {
         ) : (
           <>
             <span className={cn('mr-1.5 h-1.5 w-1.5 rounded-full transition-all duration-300', config.dot)} />
-            {config.label}
+            {label}
           </>
         )}
       </span>

@@ -138,6 +138,7 @@ export function usePaymentFlow({
   const { switchToChain, isSwitching, error: switchError } = useNetworkSwitch()
   const setTxHash = useTrackedInvoiceStore((s) => s.setTxHash)
   const setError = useTrackedInvoiceStore((s) => s.setError)
+  const resetPaymentState = useTrackedInvoiceStore((s) => s.resetPaymentState)
 
   // Refs mirror current step/error so clearing callbacks can read them without
   // being listed as effect deps (avoids spurious re-subscriptions).
@@ -169,10 +170,21 @@ export function usePaymentFlow({
   const txHash = sendHash ?? writeHash
 
   const handleReplaced = useCallback(
-    (replacement: { reason: 'replaced' | 'repriced' | 'cancelled'; transaction: { hash: `0x${string}` } }) => {
+    (replacement: {
+      reason: 'replaced' | 'repriced' | 'cancelled'
+      replacedTransaction: { hash: `0x${string}` }
+      transaction: { hash: `0x${string}` }
+    }) => {
       // 'cancelled' → user sent a self-transfer with same nonce (cancel the payment)
       if (replacement.reason === 'cancelled') {
         if (!isMobile) toast.info('Transaction cancelled in wallet', { duration: 4000 })
+        // Unlink only the cancelled payment: polling may have found another, real one meanwhile
+        const linked = useTrackedInvoiceStore
+          .getState()
+          .invoices.find((inv) => inv.contentHash === contentHash)?.txHash
+        if (linked === replacement.replacedTransaction.hash || linked === replacement.transaction.hash) {
+          resetPaymentState(contentHash)
+        }
         dispatch({ type: 'RESET' })
         return
       }
@@ -182,7 +194,7 @@ export function usePaymentFlow({
       dispatch({ type: 'REPLACED', hash: newHash })
       if (!isMobile) toast.info('Transaction sped up', { duration: 3000 })
     },
-    [contentHash, setTxHash, isMobile],
+    [contentHash, setTxHash, resetPaymentState, isMobile],
   )
 
   const {

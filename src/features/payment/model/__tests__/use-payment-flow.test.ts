@@ -99,12 +99,21 @@ vi.mock('next/navigation', () => ({
 // Mock invoice store
 const mockSetTxHash = vi.fn()
 const mockSetError = vi.fn()
+const mockResetPaymentState = vi.fn()
+let mockLinkedTxHash: string | undefined
 
 vi.mock('@/entities/invoice', () => ({
-  useTrackedInvoiceStore: vi.fn((selector?: (s: Record<string, unknown>) => unknown) => {
-    const store = { setTxHash: mockSetTxHash, setError: mockSetError }
-    return selector ? selector(store) : store
-  }),
+  useTrackedInvoiceStore: Object.assign(
+    vi.fn((selector?: (s: Record<string, unknown>) => unknown) => {
+      const store = {
+        setTxHash: mockSetTxHash,
+        setError: mockSetError,
+        resetPaymentState: mockResetPaymentState,
+      }
+      return selector ? selector(store) : store
+    }),
+    { getState: () => ({ invoices: [{ contentHash: 'inv-hash', txHash: mockLinkedTxHash }] }) }
+  ),
 }))
 
 import { usePaymentFlow } from '../use-payment-flow'
@@ -502,5 +511,36 @@ describe('usePaymentFlow', () => {
     rerender()
 
     expect(result.current.error).toBeNull()
+  })
+
+  describe('transaction cancelled in the wallet', () => {
+    const HASH = '0xaaaa' as `0x${string}`
+    const CANCEL_HASH = '0xcccc' as `0x${string}`
+
+    async function cancelWith(linked: string | undefined) {
+      mockLinkedTxHash = linked
+      const { useWaitForTransactionReceipt } = await import('wagmi')
+      renderHook(() =>
+        usePaymentFlow({ invoice: mockInvoice, contentHash: 'inv-hash', exactTotal: '1000000000000000000' })
+      )
+      const options = vi.mocked(useWaitForTransactionReceipt).mock.lastCall?.[0]
+      act(() => {
+        options?.onReplaced?.({
+          reason: 'cancelled',
+          replacedTransaction: { hash: HASH },
+          transaction: { hash: CANCEL_HASH },
+        } as never)
+      })
+    }
+
+    it.each([HASH, CANCEL_HASH])('unlinks it when the invoice points at %s', async (linked) => {
+      await cancelWith(linked)
+      expect(mockResetPaymentState).toHaveBeenCalledWith('inv-hash')
+    })
+
+    it.each([undefined, '0xdddd'])('leaves the invoice alone when it points at %s', async (linked) => {
+      await cancelWith(linked)
+      expect(mockResetPaymentState).not.toHaveBeenCalled()
+    })
   })
 })

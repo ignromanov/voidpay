@@ -3,6 +3,7 @@ import { usePublicClient } from 'wagmi'
 import { useTrackedInvoiceStore } from '@/entities/invoice'
 import { toast } from '@/shared/lib/toast'
 import { useIsMobile } from '@/shared/lib'
+import { isReceiptNotFound } from '@/shared/lib/web3-errors'
 import { getFinalizationTimeout, getSoftConfirmations } from '@/entities/network'
 
 export interface UseFinalizationTrackerParams {
@@ -27,10 +28,6 @@ export const REORG_ABSENT_MIN_POLLS = 3
 export const REORG_ABSENT_MIN_SPAN_MS = 90_000
 
 type FinalityOutcome = 'finalized' | 'reverted' | 'reorg' | 'cancelled'
-
-function isReceiptNotFound(err: unknown): boolean {
-  return err instanceof Error && err.name === 'TransactionReceiptNotFoundError'
-}
 
 /**
  * Polls until the `finalized` head covers the tx block and the receipt is re-confirmed.

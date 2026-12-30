@@ -83,6 +83,7 @@ export function PaidConfirmation({
             <p className="text-xs text-zinc-400">
               {paidAt ? `Funds sent · ${formatRelativeTime(paidAt)}` : 'Funds have been sent on-chain'}
             </p>
+            <span className="text-xs text-zinc-400">{finalized ? 'Finalized' : 'Finalizing…'}</span>
           </div>
         </div>
       </div>

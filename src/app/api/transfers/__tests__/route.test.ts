@@ -5,7 +5,7 @@
  *
  * Security markers verified:
  *   W3-009  response strips lossy value/from/to/asset fields
- *   W3-015  maxCount hardcoded server-side ("0x14"), never from client
+ *   W3-015  maxCount hardcoded server-side ("0x64"), never from client
  *   W3-016  toAddress normalised via getAddress() before forwarding
  */
 
@@ -568,10 +568,10 @@ describe('POST /api/transfers', () => {
   })
 
   // -------------------------------------------------------------------------
-  // TC-7  W3-015 — maxCount hardcoded to "0x14", never taken from client
+  // TC-7  W3-015 — maxCount hardcoded to "0x64", never taken from client
   // -------------------------------------------------------------------------
   describe('TC-7: W3-015 — maxCount hardcoded server-side', () => {
-    it('forwards maxCount "0x14" to Alchemy regardless of client body', async () => {
+    it('forwards maxCount "0x64" to Alchemy regardless of client body', async () => {
       mockAlchemySuccess()
 
       await POST(makeRequest({
@@ -581,15 +581,15 @@ describe('POST /api/transfers', () => {
       }))
 
       expect(mockFetch).toHaveBeenCalledTimes(2)
-            expect(sentParams().maxCount).toBe('0x14')
+            expect(sentParams().maxCount).toBe('0x64')
     })
 
-    it('always sends maxCount "0x14" even without client override', async () => {
+    it('always sends maxCount "0x64" even without client override', async () => {
       mockAlchemySuccess()
 
       await POST(makeRequest(VALID_BODY))
 
-            expect(sentParams().maxCount).toBe('0x14')
+            expect(sentParams().maxCount).toBe('0x64')
     })
   })
 

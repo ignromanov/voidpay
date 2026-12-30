@@ -49,7 +49,7 @@ describe('matchTransfer', () => {
     const transfers = [
       createTransfer('0x5f5e100', '0x' + 'f'.repeat(64) as `0x${string}`, erc20Address, 'erc20'),
     ]
-    const result = matchTransfer(transfers, BigInt('0x5f5e100'), ISSUED_AT) // 100 USDC (6 decimals)
+    const result = matchTransfer(transfers, BigInt('0x5f5e100'), ISSUED_AT, erc20Address) // 100 USDC (6 decimals)
     expect(result).not.toBeNull()
     expect(result?.category).toBe('erc20')
     expect(result?.rawContract.address).toBe(erc20Address)
@@ -90,6 +90,15 @@ describe('matchTransfer', () => {
     expect(
       matchTransfer([nativeTransfer, nonErc20WithAddress], BigInt('1000000042'), ISSUED_AT, expectedContract)
     ).toBeNull()
+  })
+
+  it.each([
+    ['an ERC-20 transfer', '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48', 'erc20'],
+    ['a category mix-up with a contract address', '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48', 'external'],
+    ['an internal transfer', null, 'internal'],
+  ])('does not take %s for a native payment', (_label, address, category) => {
+    const transfer = createTransfer('0x1', undefined, address, category as TransferResult['category'])
+    expect(matchTransfer([transfer], 1n, ISSUED_AT)).toBeNull()
   })
 
   describe('transfers older than the invoice', () => {

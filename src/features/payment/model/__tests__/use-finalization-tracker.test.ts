@@ -1,12 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { renderHook, waitFor } from '@testing-library/react'
-
-// Mock viem's waitForTransactionReceipt
-const mockWaitForTransactionReceipt = vi.fn()
-
-vi.mock('viem', () => ({
-  waitForTransactionReceipt: (...args: unknown[]) => mockWaitForTransactionReceipt(...args),
-}))
+import { BaseError, TransactionReceiptNotFoundError } from 'viem'
 
 const BLOCK_HASH = '0xaaaa000000000000000000000000000000000000000000000000000000000001'
 
@@ -371,8 +365,9 @@ describe('useFinalizationTracker', () => {
     })
 
     const notFound = (): Error =>
-      Object.assign(new Error('Transaction receipt not found'), {
-        name: 'TransactionReceiptNotFoundError',
+      // Wrapped, as viem delivers it when an action adds its own context
+      new BaseError('Request failed', {
+        cause: new TransactionReceiptNotFoundError({ hash: BLOCK_HASH }),
       })
     const OTHER_HASH = '0xbbbb000000000000000000000000000000000000000000000000000000000002'
 
