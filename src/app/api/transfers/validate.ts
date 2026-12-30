@@ -33,11 +33,6 @@ export function isValidHexBlock(value: string): boolean {
   return /^0x[0-9a-fA-F]{1,12}$/.test(value)
 }
 
-/** media type must be application/json (parameters such as charset allowed) */
-export function isJsonContentType(value: string | null): boolean {
-  return value?.split(';')[0]?.trim().toLowerCase() === 'application/json'
-}
-
 export function json(data: unknown, status: number, extraHeaders: Record<string, string> = {}): Response {
   return new Response(JSON.stringify(data), {
     status,

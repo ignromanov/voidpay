@@ -5,8 +5,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { NextRequest, NextResponse } from 'next/server'
 
-// Mock the rpc-proxy feature module
-vi.mock('@/features/rpc-proxy', () => ({
+// Mock the providers; request validation stays real
+vi.mock('@/features/rpc-proxy', async (importOriginal) => ({
+  parseRpcRequest: (await importOriginal<typeof import('@/features/rpc-proxy')>()).parseRpcRequest,
   shouldUseMock: vi.fn(() => false),
   getMockMode: vi.fn(() => 'success'),
   handleMockRequest: vi.fn(async (body: unknown) => ({
@@ -55,6 +56,14 @@ function makeNextRequest(
   if (referer) req.headers.set('referer', referer)
   if (host) req.headers.set('host', host)
   return req
+}
+
+function rawRequest(body: string, contentType = 'application/json'): NextRequest {
+  return new NextRequest('http://localhost:3000/api/rpc', {
+    method: 'POST',
+    headers: { 'content-type': contentType },
+    body,
+  })
 }
 
 const validBody = { jsonrpc: '2.0', method: 'eth_blockNumber', params: [], id: 1 }
@@ -223,15 +232,64 @@ describe('POST /api/rpc — request validation', () => {
     expect(res.status).toBe(400)
   })
 
-  it('returns 500 for invalid JSON body', async () => {
+  it('returns 400 for a chain the app does not support', async () => {
+    const mod = await import('@/features/rpc-proxy')
+    vi.mocked(mod.proxyRequest).mockClear()
     const { POST } = await import('../route')
-    const req = new NextRequest('http://localhost:3000/api/rpc', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: 'not-json{{{',
+    const res = await POST(makeNextRequest(validBody, { url: 'http://localhost:3000/api/rpc?chainId=56' }))
+    expect(res.status).toBe(400)
+    expect((await res.json()).error.code).toBe(-32602)
+    expect(vi.mocked(mod.proxyRequest)).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['null', null],
+    ['an array (batch)', [validBody]],
+    ['a string', 'eth_blockNumber'],
+  ])('returns 400 when the body is %s', async (_label, body) => {
+    const { POST } = await import('../route')
+    const res = await POST(makeNextRequest(body))
+    expect(res.status).toBe(400)
+    expect((await res.json()).error.code).toBe(-32600)
+  })
+
+  it('returns 400 for invalid JSON body', async () => {
+    const { POST } = await import('../route')
+    const res = await POST(rawRequest('not-json{{{'))
+    expect(res.status).toBe(400)
+    expect((await res.json()).error.code).toBe(-32700)
+  })
+
+  it.each(['text/plain', 'application/x-www-form-urlencoded', 'application/jsonp'])(
+    'returns 415 for Content-Type %s, before the rate limiter',
+    async (contentType) => {
+      const { checkRateLimit } = await import('@/shared/lib/edge-guard')
+      vi.mocked(checkRateLimit).mockClear()
+      const { POST } = await import('../route')
+      const res = await POST(rawRequest(JSON.stringify(validBody), contentType))
+      expect(res.status).toBe(415)
+      expect(vi.mocked(checkRateLimit)).not.toHaveBeenCalled()
+    }
+  )
+
+  it('returns 413 for a body over 16 KB', async () => {
+    const { POST } = await import('../route')
+    const res = await POST(makeNextRequest({ ...validBody, pad: 'x'.repeat(16 * 1024) }))
+    expect(res.status).toBe(413)
+  })
+
+  it('returns 400 for eth_sendRawTransaction and keeps the request id', async () => {
+    const mod = await import('@/features/rpc-proxy')
+    vi.mocked(mod.proxyRequest).mockClear()
+    const { POST } = await import('../route')
+    const res = await POST(makeNextRequest({ ...validBody, method: 'eth_sendRawTransaction', params: ['0x02'], id: 0 }))
+    expect(res.status).toBe(400)
+    expect(await res.json()).toEqual({
+      jsonrpc: '2.0',
+      error: { code: -32601, message: 'Method not allowed' },
+      id: 0,
     })
-    const res = await POST(req)
-    expect(res.status).toBe(500)
+    expect(vi.mocked(mod.proxyRequest)).not.toHaveBeenCalled()
   })
 })
 

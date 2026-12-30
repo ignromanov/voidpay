@@ -26,7 +26,8 @@ vi.mock('@upstash/ratelimit', () => ({
   ),
 }))
 
-vi.mock('@/features/rpc-proxy', () => ({
+vi.mock('@/features/rpc-proxy', async (importOriginal) => ({
+  parseRpcRequest: (await importOriginal<typeof import('@/features/rpc-proxy')>()).parseRpcRequest,
   shouldUseMock: vi.fn(() => false),
   getMockMode: vi.fn(),
   handleMockRequest: vi.fn(),
