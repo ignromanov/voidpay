@@ -15,6 +15,15 @@ export const OG_NETWORKS: Record<string, { name: string; color: string }> = {
   arb: { name: 'Arbitrum', color: '#60A5FA' },
   op: { name: 'Optimism', color: '#F87171' },
   poly: { name: 'Polygon', color: '#C084FC' },
+  base: { name: 'Base', color: '#3B82F6' },
+}
+
+/** Name and color for a network code; unknown codes get a neutral badge */
+export function getOgNetwork(code: string): { name: string; color: string } {
+  const key = code.toLowerCase()
+  return Object.hasOwn(OG_NETWORKS, key)
+    ? OG_NETWORKS[key]!
+    : { name: code.toUpperCase(), color: '#A1A1AA' }
 }
 
 /** Add thousand separators to a formatted decimal string (e.g., "1250.00" → "1,250.00") */

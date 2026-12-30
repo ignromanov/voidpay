@@ -6,7 +6,7 @@
 - `/api/rpc`: `eth_getBlockByNumber("latest")` on chains 1, 8453, 42161, 10, 137. Expects 200 and a hex `number` and `timestamp`.
 - Block rate: chains 1, 8453, 42161, 10, 137. Takes the latest header from the check above, reads one about 6 hours earlier with `eth_getBlockByNumber` via `/api/rpc`, and compares the measured block time with the coded one (`CODED_BLOCK_MS` in the workflow, kept equal to `getAvgBlockTimeMs` by a test).
 - `/api/transfers`: chains 1, 8453, 42161, 10, 137, fixed public address, `lookbackDays: 3`. Expects 200. The body also carries `fromBlock` = head - 100 for a deployment that predates `lookbackDays`; drop it once that release is in production. A chain whose RPC check failed is recorded as `skipped no_head`.
-- `/api/health`: GET. Expects 200 and `checks.rateLimiter.reachable == true`.
+- `/api/health`: GET. Expects 200 and `checks.rateLimiter.reachable == true`. The route answers 503 with `no-store` whenever RPC keys, Redis settings or Redis itself are missing.
 
 ## Alert classes
 - `limiter_unavailable`: 503 outside `/api/transfers`, or health reports the limiter unreachable (Upstash down/archived).

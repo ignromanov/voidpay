@@ -100,8 +100,9 @@ Target: `https://voidpay.xyz` (`workers_dev` and `preview_urls` are disabled).
 - [ ] `POST /api/transfers` with cross-site `Origin`: 403.
 - [ ] `?mock=` query ignored in production mode (no mock RPC responses).
 - [ ] `navigateToHashUrl` end-to-end on `/pay#...` (no `#A#A` / "Corrupted Data"); verify on the built worker, not `next dev`.
-- [ ] `/api/og` branding and `/api/og?og=...` render; record peak memory (see section above).
-- [ ] `/api/health` reports Redis state correctly.
+- [ ] `/api/og?og=<valid preview>` renders a card; `/api/og` and an invalid `?og=` redirect to `/og-image.png`; record peak memory (see section above).
+- [ ] `/api/health`: 200 when healthy, 503 with `Cache-Control: no-store` when Redis is unreachable.
+- [ ] `/og-image`: 404.
 - [ ] Header diff vs current prod: `curl -sI https://voidpay.xyz/{,create,pay}` and one
       `/_next/static/chunks/<file>.js`, against the same paths on the Workers URL. Expected differences:
       only Vercel-specific headers (`x-vercel-*`, `server`). CSP, HSTS, nosniff, frame options,

@@ -135,6 +135,27 @@ describe('PayWorkspace', () => {
         })
       })
 
+      it.each([
+        ['warns when the ?og= preview shows another amount', '?og=INV-001_10.00_USDC_arb', true],
+        ['stays quiet without a preview', '', false],
+      ])('%s', async (_label, search, warned) => {
+        window.history.replaceState(null, '', `/pay${search}`)
+        vi.mocked(useHashFragment).mockReturnValue('H_valid_hash')
+        vi.mocked(parseInvoiceHash).mockResolvedValue({
+          success: true,
+          data: VALID_INVOICE,
+          contentHash: 'mock-content-hash',
+        })
+
+        render(<PayWorkspace />)
+
+        await screen.findByText(/INV-001/)
+        await waitFor(() => {
+          expect(!!screen.queryByText(/preview card on this link shows a different amount/)).toBe(warned)
+        })
+        window.history.replaceState(null, '', '/pay')
+      })
+
       it('displays invoice from/client information', async () => {
         vi.mocked(useHashFragment).mockReturnValue('H_valid_hash')
         vi.mocked(parseInvoiceHash).mockResolvedValue({

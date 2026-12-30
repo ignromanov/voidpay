@@ -4,7 +4,9 @@
  *
  * Reports service health for monitoring and alerting.
  * Checks: RPC provider config, Redis rate limiter availability.
- * Cached at the CDN for 30 s; the Redis ping is memoized per isolate.
+ * Anything but `ok` is a 503: without Redis the fail-closed limiter takes /api/rpc and
+ * /api/transfers offline, so nobody can pay. Only `ok` is cached at the CDN (30 s);
+ * the Redis ping is memoized per isolate.
  */
 
 import { NextResponse } from 'next/server'
@@ -43,12 +45,10 @@ export async function GET(): Promise<NextResponse<HealthStatus>> {
     timestamp: new Date().toISOString(),
   }
 
-  const httpStatus = allHealthy ? 200 : partiallyHealthy ? 200 : 503
-
   return NextResponse.json(status, {
-    status: httpStatus,
+    status: allHealthy ? 200 : 503,
     headers: {
-      'Cache-Control': 'public, s-maxage=30',
+      'Cache-Control': allHealthy ? 'public, s-maxage=30' : 'no-store',
     },
   })
 }

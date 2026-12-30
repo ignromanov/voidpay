@@ -195,7 +195,7 @@ describe('checkRateLimit — client configuration', () => {
     await checkRateLimit('transfers', req())
     await checkRateLimit('rpc', req('198.51.100.1'))
     expect(redisConfigs).toHaveLength(1)
-    expect(ratelimitConfigs).toHaveLength(3)
+    expect(ratelimitConfigs).toHaveLength(4)
   })
 })
 
@@ -401,12 +401,32 @@ describe('isRedisHealthy — memoized ping', () => {
     expect(mockPing).toHaveBeenCalledTimes(2)
   })
 
-  it('shares one in-flight ping across concurrent callers', async () => {
+  it('does not share a pending ping between requests', async () => {
     vi.spyOn(Date, 'now').mockReturnValue(NOW)
-    mockPing.mockResolvedValue('PONG')
+    const settle: ((value: string) => void)[] = []
+    mockPing.mockImplementation(() => new Promise((resolve) => settle.push(resolve)))
     const { isRedisHealthy } = await load()
-    await Promise.all([isRedisHealthy(), isRedisHealthy(), isRedisHealthy()])
-    expect(mockPing).toHaveBeenCalledTimes(1)
+
+    const first = isRedisHealthy()
+    const second = isRedisHealthy()
+    expect(mockPing).toHaveBeenCalledTimes(2)
+
+    settle[1]!('PONG')
+    expect(await second).toBe(true)
+    settle[0]!('PONG')
+    expect(await first).toBe(true)
+  })
+
+  it('clears its timeout when the ping settles first', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      mockPing.mockResolvedValue('PONG')
+      const { isRedisHealthy } = await load()
+      expect(await isRedisHealthy()).toBe(true)
+      expect(vi.getTimerCount()).toBe(0)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('reports false when the ping never settles (2 s timeout)', async () => {

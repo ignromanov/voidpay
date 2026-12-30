@@ -8,7 +8,7 @@
  * (Satori requires inline styles, so the card is implemented twice)
  */
 
-import { OG_NETWORKS, formatDisplayAmount } from '../lib/og-utils'
+import { formatDisplayAmount, getOgNetwork } from '../lib/og-utils'
 
 export interface OGInvoiceCardProps {
   id: string
@@ -33,9 +33,7 @@ export function OGInvoiceCard({
   tilt,
   width = 400,
 }: OGInvoiceCardProps) {
-  const net = Object.hasOwn(OG_NETWORKS, networkCode)
-    ? OG_NETWORKS[networkCode]!
-    : { name: networkCode.toUpperCase(), color: '#A1A1AA' }
+  const net = getOgNetwork(networkCode)
 
   return (
     <div
