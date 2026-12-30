@@ -37,7 +37,7 @@ export const NETWORKS = {
   [polygon.id]: {
     name: 'Polygon',
     chain: polygon,
-    currency: 'MATIC',
+    currency: 'POL',
   },
   [base.id]: {
     name: 'Base',

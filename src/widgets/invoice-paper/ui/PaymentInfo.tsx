@@ -126,7 +126,7 @@ export const PaymentInfo = React.memo<PaymentInfoProps>(
                       ({formatShortAddress(tokenAddress)})
                     </span>
                   )}
-                  {tokenAddress && !isVerifiedToken(networkId, currency, tokenAddress, decimals) && (
+                  {!isDraft && !isVerifiedToken(networkId, currency, tokenAddress, decimals) && (
                     <span
                       data-testid="paper-unverified-token"
                       className="ml-1 rounded bg-amber-100 px-1 py-0.5 font-sans text-[8px] font-semibold text-amber-800 uppercase"
