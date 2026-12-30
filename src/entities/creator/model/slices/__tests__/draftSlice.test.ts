@@ -460,6 +460,13 @@ describe('draftSlice', () => {
 
       expect(useCreatorStore.getState().draftSyncStatus).toBe('idle')
     })
+
+    it('drops the total and the magic dust that was part of it', () => {
+      useCreatorStore.getState().replaceDraft({ currency: 'USDC', total: '1000042', magicDust: '42' })
+      const data = useCreatorStore.getState().activeDraft?.data
+      expect(data?.total).toBeUndefined()
+      expect(data?.magicDust).toBeUndefined()
+    })
   })
 
   describe('edge cases', () => {

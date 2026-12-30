@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 
 import { ComparisonTable } from '../ComparisonTable'
 
@@ -39,7 +39,7 @@ describe('ComparisonTable', () => {
       render(<ComparisonTable />)
 
       expect(
-        screen.getByText(/Comparison based on public documentation as of April 2026/)
+        screen.getByText(/Request as of October 2026, the rest as of April 2026/)
       ).toBeInTheDocument()
     })
 
@@ -51,16 +51,16 @@ describe('ComparisonTable', () => {
   })
 
   describe('comparison features', () => {
-    it('displays Sign-up Required feature', () => {
+    it('displays the No Sign-up feature', () => {
       render(<ComparisonTable />)
 
-      expect(screen.getByText('Sign-up Required')).toBeInTheDocument()
+      expect(screen.getByText('No Sign-up')).toBeInTheDocument()
     })
 
-    it('displays KYC / KYB Required feature', () => {
+    it('displays the No KYC / KYB feature', () => {
       render(<ComparisonTable />)
 
-      expect(screen.getByText('KYC / KYB Required')).toBeInTheDocument()
+      expect(screen.getByText('No KYC / KYB')).toBeInTheDocument()
     })
 
     it('displays Data Storage feature with custom values', () => {
@@ -78,7 +78,7 @@ describe('ComparisonTable', () => {
 
       expect(screen.getByText('Platform Fee')).toBeInTheDocument()
       expect(screen.getByText('$0')).toBeInTheDocument()
-      expect(screen.getByText('$250+/mo')).toBeInTheDocument()
+      expect(screen.getByText('$0–600/mo')).toBeInTheDocument()
       expect(screen.getByText('Freemium')).toBeInTheDocument()
       expect(screen.getByText('~6.6%')).toBeInTheDocument()
     })
@@ -87,7 +87,8 @@ describe('ComparisonTable', () => {
       render(<ComparisonTable />)
 
       expect(screen.getByText('Free Invoices')).toBeInTheDocument()
-      expect(screen.getByText('Unlimited')).toBeInTheDocument()
+      // VoidPay and the free plan of Request
+      expect(screen.getAllByText('Unlimited')).toHaveLength(2)
       expect(screen.getByText('12/year')).toBeInTheDocument()
     })
 
@@ -110,17 +111,14 @@ describe('ComparisonTable', () => {
       expect(screen.getByText('1+ day')).toBeInTheDocument()
     })
 
-    it('displays Privacy Level feature', () => {
+    it('does not overclaim privacy or offline work', () => {
       render(<ComparisonTable />)
 
-      expect(screen.getByText('Privacy Level')).toBeInTheDocument()
-      expect(screen.getByText('Maximum')).toBeInTheDocument()
-    })
-
-    it('displays Works Offline feature', () => {
-      render(<ComparisonTable />)
-
-      expect(screen.getByText('Works Offline')).toBeInTheDocument()
+      expect(screen.queryByText('Maximum')).not.toBeInTheDocument()
+      expect(screen.queryByText('Works Offline')).not.toBeInTheDocument()
+      // The one exception to "can't read" is spelled out under the table
+      expect(screen.getByText('Yes*')).toBeInTheDocument()
+      expect(screen.getByText(/If you turn on the link preview card/)).toBeInTheDocument()
     })
 
     it('displays Self-Hostable feature', () => {
@@ -157,12 +155,27 @@ describe('ComparisonTable', () => {
       const { container } = render(<ComparisonTable />)
 
       // Minus icons have specific classes
-      const minusIcons = container.querySelectorAll('.text-yellow-400')
+      const minusIcons = container.querySelectorAll('.text-amber-400')
       expect(minusIcons.length).toBeGreaterThan(0)
     })
   })
 
   describe('accessibility', () => {
+    it.each(['No Sign-up', 'No KYC / KYB'])('marks "%s" as an advantage of VoidPay', (feature) => {
+      render(<ComparisonTable />)
+
+      const row = screen.getByRole('rowheader', { name: feature }).closest('tr')!
+      expect(within(row).getAllByRole('cell')[0]).toHaveTextContent('Yes')
+    })
+
+    it('gives every cell a text, not only an icon', () => {
+      render(<ComparisonTable />)
+
+      const cells = screen.getAllByRole('cell')
+      expect(cells.length).toBeGreaterThan(0)
+      cells.forEach((cell) => expect(cell.textContent).not.toBe(''))
+    })
+
     it('has accessible heading id', () => {
       render(<ComparisonTable />)
 

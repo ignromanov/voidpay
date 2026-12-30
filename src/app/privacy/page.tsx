@@ -6,6 +6,8 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 
+import { defaultOgImages } from '@/features/og-image'
+import { APP_URLS } from '@/shared/config'
 import { entityGraph, serializeJsonLd } from '@/shared/lib/seo'
 import { ArrowLeftIcon } from '@/shared/ui/icons'
 import { Button } from '@/shared/ui/button'
@@ -17,6 +19,16 @@ export const metadata: Metadata = {
   title: privacyContent.meta.title,
   description: privacyContent.meta.description,
   robots: { index: true, follow: true },
+  alternates: { canonical: `${APP_URLS.base}/privacy` },
+  openGraph: {
+    title: privacyContent.meta.title,
+    description: privacyContent.meta.description,
+    url: `${APP_URLS.base}/privacy`,
+    siteName: 'VoidPay',
+    type: 'website',
+    locale: 'en_US',
+    images: defaultOgImages().openGraph,
+  },
 }
 
 export default function PrivacyPage() {

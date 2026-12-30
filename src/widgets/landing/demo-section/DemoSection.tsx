@@ -27,6 +27,21 @@ import { DemoPagination } from './ui/DemoPagination'
 
 type DemoInvoice = ReturnType<typeof buildDemoInvoices>[number]
 
+/** `template=1` gives the copy fresh dates; without it the visitor gets the demo's own */
+function TemplateButton({ createHash }: { createHash: string }) {
+  return (
+    <Button
+      variant="glow"
+      size="default"
+      className="rounded-full bg-violet-600 px-8 py-4"
+      onClick={() => track(AnalyticsEvent.LANDING_CTA_CLICK, { cta_location: 'demo' })}
+      asChild
+    >
+      <a href={`/create?template=1#${createHash}`}>Use This Template</a>
+    </Button>
+  )
+}
+
 export function DemoSection() {
   const setNetworkTheme = useCreatorStore((s) => s.setNetworkTheme)
   const [isHovered, setIsHovered] = useState(false)
@@ -109,7 +124,7 @@ export function DemoSection() {
           See Real Invoices
         </Heading>
         <Text variant="large" className="mx-auto max-w-lg text-zinc-400">
-          Each invoice is a self-contained URL. Hover to use as a template.
+          Each invoice is a self-contained URL. Use any of them as a template.
         </Text>
       </header>
 
@@ -125,18 +140,11 @@ export function DemoSection() {
           onMouseEnter={handleMouseEnter}
           onMouseLeave={handleMouseLeave}
           overlay={
+            // Hover target on desktop only: on touch screens the button would cover the invoice
             <div
-              className={`absolute inset-0 z-30 flex items-center justify-center transition-opacity duration-200 md:focus-within:pointer-events-auto md:focus-within:opacity-100 ${isHovered ? 'opacity-100 md:opacity-100 md:pointer-events-auto' : 'opacity-100 md:pointer-events-none md:opacity-0'}`}
+              className={`absolute inset-0 z-30 hidden items-center justify-center transition-opacity duration-200 focus-within:pointer-events-auto focus-within:opacity-100 md:flex ${isHovered ? 'pointer-events-auto opacity-100' : 'pointer-events-none opacity-0'}`}
             >
-              <Button
-                variant="glow"
-                size="default"
-                className="rounded-full bg-violet-600 px-8 py-4"
-                onClick={() => track(AnalyticsEvent.LANDING_CTA_CLICK, { cta_location: 'demo' })}
-                asChild
-              >
-                <a href={`/create#${currentInvoice.createHash}`}>Use This Template</a>
-              </Button>
+              <TemplateButton createHash={currentInvoice.createHash} />
             </div>
           }
         >
@@ -151,6 +159,10 @@ export function DemoSection() {
             } as InvoicePaperProps)}
           />
         </ScaledInvoicePreview>
+
+        <div className="mt-6 md:hidden">
+          <TemplateButton createHash={currentInvoice.createHash} />
+        </div>
 
         {/* Pagination inside container for glow effect coverage */}
         <DemoPagination items={demoInvoices} activeIndex={activeIndex} onSelect={handleDotSelect} />

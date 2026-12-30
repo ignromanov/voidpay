@@ -30,7 +30,7 @@ export const FAQ_ITEMS: FaqItem[] = [
   {
     question: 'Do you collect any data?',
     answer:
-      "Your invoices? Never. We can't see them — the data lives in your URL, not on our servers. We use cookie-free analytics to understand how people use VoidPay (page views, button clicks), but we never track amounts, wallet addresses, or personal data. You can opt out anytime via the eye icon in the footer.",
+      "Not your invoices. They live in the part of the link after #, which browsers never send to a server. The one exception is yours to choose: if you turn on the link preview card, its invoice number, amount, token, network, names and due date pass through our server. We use cookie-free analytics to understand how people use VoidPay (page views, button clicks), but we never track amounts, wallet addresses, or personal data. You can opt out anytime via the eye icon in the footer.",
   },
   {
     question: 'What happens if the link breaks?',
@@ -45,7 +45,7 @@ export const FAQ_ITEMS: FaqItem[] = [
   {
     question: 'Is this secure?',
     answer:
-      'Your data never touches our servers. Invoice information is compressed and encoded directly into the URL. We use industry-standard compression (Brotli) and Base64url encoding.',
+      'Payments go straight from the payer’s wallet to yours, so we never hold funds. The invoice is encoded in the link, not encrypted: anyone who has the link can read it, so share it only with the people it is for.',
   },
   {
     question: 'Can I export to PDF?',
@@ -55,7 +55,7 @@ export const FAQ_ITEMS: FaqItem[] = [
   {
     question: 'What networks are supported?',
     answer:
-      'VoidPay supports Ethereum, Base, Arbitrum, Optimism, and Polygon. We plan to add more networks based on community feedback.',
+      'VoidPay supports Ethereum, Base, Arbitrum, Optimism, and Polygon. Missing one? Open an issue on our GitHub.',
   },
   {
     question: 'How do I get paid?',

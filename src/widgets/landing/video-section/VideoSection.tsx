@@ -148,6 +148,7 @@ export function VideoSection() {
             variant="glow"
             size="lg"
             className="h-14 rounded-2xl px-8 text-base shadow-[0_0_40px_-10px_rgba(124,58,237,0.5)]"
+            onClick={() => track(AnalyticsEvent.LANDING_CTA_CLICK, { cta_location: 'video' })}
             asChild
           >
             <Link href="/create">

@@ -147,7 +147,18 @@ describe('DemoSection', () => {
   })
 
   describe('T029-test: Use This Template button on hover', () => {
-    const getHoverZone = () => document.querySelector('[class*="z-30"][class*="absolute"]')
+    const getTemplateLinks = () => screen.getAllByRole('link', { name: /use this template/i })
+    const desktopLink = () => getTemplateLinks()[0]!
+    const getHoverZone = () => desktopLink().closest<HTMLElement>('[class*="z-30"][class*="absolute"]')
+
+    it('keeps the mobile button out of the invoice', () => {
+      renderWithProviders(<DemoSection />)
+
+      const links = getTemplateLinks()
+      expect(links).toHaveLength(2)
+      expect(getHoverZone()!.className).toContain('hidden')
+      expect(links[1]!.closest('[class*="md:hidden"]')).not.toBeNull()
+    })
 
     it('should show "Use This Template" button on hover', async () => {
       renderWithProviders(<DemoSection />)
@@ -158,7 +169,7 @@ describe('DemoSection', () => {
         fireEvent.mouseEnter(getHoverZone()!)
       })
 
-      expect(screen.getByRole('link', { name: /use this template/i })).toBeInTheDocument()
+      expect(desktopLink()).toBeInTheDocument()
     })
 
     it('should link to /create with template parameter', async () => {
@@ -170,10 +181,10 @@ describe('DemoSection', () => {
         fireEvent.mouseEnter(getHoverZone()!)
       })
 
-      const link = screen.getByRole('link', { name: /use this template/i })
+      const link = desktopLink()
       const href = link.getAttribute('href')
       // In tests, DEMO_CREATE_HASHES provides 'test-hash-eth' for the first invoice
-      expect(href).toMatch(/^\/create#/)
+      expect(href).toMatch(/^\/create\?template=1#/)
       // Hash-carrying link must be a plain <a> (full navigation), not next/link
       expect(link).not.toHaveAttribute('data-next-link')
     })
@@ -186,15 +197,14 @@ describe('DemoSection', () => {
       await act(async () => {
         fireEvent.mouseEnter(getHoverZone()!)
       })
-      const link = screen.getByRole('link', { name: /use this template/i })
+      const link = desktopLink()
       expect(link).toBeInTheDocument()
 
       await act(async () => {
         fireEvent.mouseLeave(getHoverZone()!)
       })
-      // Button stays in DOM; base opacity is always visible (hidden only on md+ via md:opacity-0)
-      const container = link.closest('div')
-      expect(container).toHaveClass('opacity-100')
+      // Stays in the DOM for keyboard focus, but is neither visible nor clickable
+      expect(link.closest('div')).toHaveClass('opacity-0', 'pointer-events-none')
     })
   })
 

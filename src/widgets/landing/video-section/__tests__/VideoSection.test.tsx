@@ -4,13 +4,20 @@
  * User Story: US1 (First Impression), US2 (Convert to Action)
  */
 
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
+
+import { track } from '@/features/analytics'
 
 // useReducedMotion is globally mocked via vitest.config.ts (returns true = reduced motion)
 // This exercises the reduced-motion code path (controls visible, autoPlay off)
 
 // Mock next/link with forwardRef for Radix Slot compatibility
+vi.mock('@/features/analytics', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/features/analytics')>()),
+  track: vi.fn(),
+}))
+
 vi.mock('next/link', () => ({
   default: vi.fn().mockImplementation(({ children, href, ...props }) => (
     <a href={href} {...props}>
@@ -67,6 +74,12 @@ describe('VideoSection', () => {
       const link = screen.getByRole('link', { name: /create your own/i })
       expect(link).toBeInTheDocument()
       expect(link).toHaveAttribute('href', '/create')
+    })
+
+    it('should track the CTA click', () => {
+      render(<VideoSection />)
+      fireEvent.click(screen.getByRole('link', { name: /create your own/i }))
+      expect(track).toHaveBeenCalledWith('landing-cta-click', { cta_location: 'video' })
     })
 
     it('should render the CTA microcopy', () => {

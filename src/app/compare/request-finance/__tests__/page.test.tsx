@@ -22,7 +22,7 @@ describe('CompareRequestFinancePage', () => {
     render(<CompareRequestFinancePage />)
     expect(screen.getByText('Quick Comparison')).toBeInTheDocument()
     expect(screen.getByText('Free forever')).toBeInTheDocument()
-    expect(screen.getByText('From $250/mo (annual)')).toBeInTheDocument()
+    expect(screen.getByText('Free plan, paid from $50/mo')).toBeInTheDocument()
   })
 
   it('renders pricing section', () => {
