@@ -241,3 +241,39 @@ function calculateTotal(invoice: Invoice): string {
 
   return formatAmount(result.total, decimals, formatOpts)
 }
+
+export type PreviewMismatchField = 'amount' | 'currency' | 'network' | 'sender'
+
+/** Total calculation got more precise over time, so links issued earlier may differ in the last digits */
+const AMOUNT_TOLERANCE = 0.001
+
+function isSameAmount(a: string, b: string): boolean {
+  const [x, y] = [Number(a), Number(b)]
+  return Math.abs(x - y) <= Math.max(x, y) * AMOUNT_TOLERANCE
+}
+
+/**
+ * Compare the public ?og= preview with the invoice from the #hash.
+ *
+ * Anyone can edit ?og= without touching the hash, so a chat could show a "10 USDC" card on a
+ * link to a 10,000 USDC invoice. A preview that does not decode is never drawn as a card,
+ * so there is nothing to compare.
+ */
+export function findPreviewMismatch(og: string, invoice: Invoice): PreviewMismatchField[] {
+  let preview: OGPreviewData
+  try {
+    preview = decodeOGPreview(og)
+  } catch {
+    return []
+  }
+
+  const sender = sanitizeOGName(invoice.from.name)
+  const checks: Record<PreviewMismatchField, boolean> = {
+    amount: isSameAmount(preview.amount, calculateTotal(invoice)),
+    currency: preview.currency === invoice.currency.replace(/_/g, '-'),
+    network: getNetworkIdFromCode(preview.network) === invoice.networkId,
+    // A card without a sender claims nothing
+    sender: preview.from === undefined || preview.from === restoreOGName(sender),
+  }
+  return (Object.keys(checks) as PreviewMismatchField[]).filter((field) => !checks[field])
+}

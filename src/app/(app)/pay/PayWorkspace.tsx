@@ -20,6 +20,7 @@ import { usePayInvoice } from './use-pay-invoice'
 import type { PayInvoiceState } from './use-pay-invoice'
 import { StatusBadge, MinimizedPill } from '@/widgets/payment-panel'
 import { CreatorHintBanner } from './CreatorHintBanner'
+import { PreviewMismatchBanner } from './PreviewMismatchBanner'
 import { InAppBrowserGuard, useIsHostileInAppBrowser } from '@/widgets/in-app-browser-guard'
 
 /**
@@ -192,6 +193,7 @@ function PayWorkspaceReady({ invoice, payInvoice }: PayWorkspaceReadyProps) {
             InAppBrowserGuard warning sits ABOVE it at higher z-index and is
             dismissible, so no positional shift in hostile-IAB path) */}
         <div className="absolute left-1/2 z-40 w-[calc(100%-2rem)] max-w-xl -translate-x-1/2 bottom-[max(1.5rem,calc(env(safe-area-inset-bottom,0px)+0.75rem))] md:bottom-5 print:hidden">
+          <PreviewMismatchBanner invoice={invoice} />
           <CreatorHintBanner isCreator={source === 'created'} />
           <AnimatePresence mode="wait">
             {isMinimized ? (
