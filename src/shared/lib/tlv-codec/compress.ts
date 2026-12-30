@@ -23,6 +23,31 @@ async function getBrotli(): Promise<BrotliWasmType> {
   return brotliReady
 }
 
+/**
+ * Decompress with a hard output limit. The one-shot `decompress()` allocates the
+ * whole output before its size can be checked, so a 300-byte bomb takes 200 MB.
+ * Bytes after the end of the Brotli stream are ignored, as `decompress()` does:
+ * rejecting them could stop an already shared link from opening.
+ */
+async function inflateWithLimit(data: Uint8Array, limit: number): Promise<Uint8Array> {
+  const { DecompressStream, BrotliStreamResultCode } = await getBrotli()
+  const stream = new DecompressStream()
+  try {
+    const result = stream.decompress(data, limit + 1)
+    const { code, buf } = result
+    result.free()
+    if (code === BrotliStreamResultCode.NeedsMoreOutput || buf.length > limit) {
+      throw new Error(`Inflated size exceeds max ${limit}`)
+    }
+    if (code !== BrotliStreamResultCode.ResultSuccess) {
+      throw new Error('Truncated Brotli data')
+    }
+    return buf
+  } finally {
+    stream.free()
+  }
+}
+
 export interface CompressedField {
   typeId: number
   value: Uint8Array
@@ -73,11 +98,7 @@ export async function groupedInflate(
     throw new Error(`Compressed size ${data.length} exceeds max ${MAX_PAYLOAD_SIZE}`)
   }
 
-  const inflated = (await getBrotli()).decompress(data)
-
-  if (inflated.length > maxInflate) {
-    throw new Error(`Inflated size ${inflated.length} exceeds max ${maxInflate}`)
-  }
+  const inflated = await inflateWithLimit(data, maxInflate)
 
   const fieldCount = inflated[0]!
   const fields: CompressedField[] = []
@@ -111,8 +132,17 @@ export async function groupedInflate(
  * Input:  [MAGIC][VERSION][COUNT][TLV records...]
  * Output: [MAGIC][VERSION|0x80][brotli([COUNT][TLV records...])]
  * Falls back to uncompressed if Brotli expands the data.
+ * Throws if the output exceeds MAX_PAYLOAD_SIZE, the part of a link it may take.
  */
 export async function compressPayload(tlvBytes: Uint8Array): Promise<Uint8Array> {
+  const result = await compressBody(tlvBytes)
+  if (result.length > MAX_PAYLOAD_SIZE) {
+    throw new Error(`Payload size ${result.length} exceeds max ${MAX_PAYLOAD_SIZE}`)
+  }
+  return result
+}
+
+async function compressBody(tlvBytes: Uint8Array): Promise<Uint8Array> {
   if (tlvBytes.length < 3) return tlvBytes
 
   const body = tlvBytes.slice(2) // [COUNT][TLV records...]
@@ -149,11 +179,7 @@ export async function decompressPayload(bytes: Uint8Array): Promise<Uint8Array> 
     throw new Error(`Compressed payload ${compressedBody.length} exceeds max ${MAX_PAYLOAD_SIZE}`)
   }
 
-  const decompressed = (await getBrotli()).decompress(compressedBody)
-
-  if (decompressed.length > MAX_INFLATE_SIZE) {
-    throw new Error(`Inflated payload ${decompressed.length} exceeds max ${MAX_INFLATE_SIZE}`)
-  }
+  const decompressed = await inflateWithLimit(compressedBody, MAX_INFLATE_SIZE)
 
   const result = new Uint8Array(2 + decompressed.length)
   result[0] = bytes[0]! // MAGIC

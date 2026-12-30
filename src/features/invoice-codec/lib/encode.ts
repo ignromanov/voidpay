@@ -15,6 +15,7 @@ import { TlvType, encodeCurrency, encodeTokenAddress } from './tlv-map'
 import { generateSalt, computeDomainSeparator } from './security'
 import { encodeChainId } from './chain-dict'
 import { applyDict } from './app-dict'
+import { normalizeInvoiceText } from './normalize-text'
 
 /** Encode a UTF-8 string to Uint8Array */
 function utf8(str: string): Uint8Array {
@@ -96,6 +97,9 @@ export async function encodeInvoice(invoice: Invoice, salt?: Uint8Array): Promis
 
   // dueAt (Type 6): delta from issuedAt (varint)
   const dueDelta = invoice.dueAt - invoice.issuedAt
+  if (dueDelta < 0) {
+    throw new Error('Due date must be on or after issue date')
+  }
   records.push({ type: TlvType.DUE_AT, value: varintBytes(dueDelta) })
 
   records.push({ type: TlvType.DECIMALS, value: new Uint8Array([invoice.decimals]) })
@@ -228,7 +232,7 @@ export async function generateInvoiceUrl(
 ): Promise<string> {
   const opts: GenerateUrlOptions & { salt?: Uint8Array } = typeof options === 'string' ? { baseUrl: options } : options
 
-  const compressed = await encodeInvoice(invoice, opts.salt)
+  const compressed = await encodeInvoice(normalizeInvoiceText(invoice), opts.salt)
   const appUrl = opts.baseUrl ?? getAppBaseUrl()
   const path = opts.path ?? '/pay'
 

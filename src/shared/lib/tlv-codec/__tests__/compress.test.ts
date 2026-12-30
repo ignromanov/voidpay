@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { brotliCompressSync } from 'node:zlib'
-import { groupedDeflate, groupedInflate } from '../compress'
+import { compressPayload, decompressPayload, groupedDeflate, groupedInflate } from '../compress'
 import { MAX_INFLATE_SIZE, MAX_PAYLOAD_SIZE } from '../types'
 import { writeVarInt } from '../varint'
 
@@ -173,5 +173,44 @@ describe('groupedDeflate / groupedInflate', () => {
       const truncated = compressed!.slice(0, Math.floor(compressed!.length / 2))
       await expect(groupedInflate(truncated)).rejects.toThrow()
     })
+  })
+})
+
+describe('whole-payload limits', () => {
+  const header = [0x56, 0x01]
+  const asCompressed = (body: Uint8Array) => new Uint8Array([0x56, 0x81, ...body])
+
+  it('stops a bomb at the limit instead of inflating it', async () => {
+    const bomb = brotliCompressSync(new Uint8Array(100_000_000))
+    expect(bomb.length).toBeLessThan(MAX_PAYLOAD_SIZE)
+
+    await expect(decompressPayload(asCompressed(bomb))).rejects.toThrow(
+      `exceeds max ${MAX_INFLATE_SIZE}`
+    )
+  })
+
+  it('inflates a body of exactly the limit and not one byte more', async () => {
+    const exact = brotliCompressSync(new Uint8Array(MAX_INFLATE_SIZE))
+    expect(await decompressPayload(asCompressed(exact))).toHaveLength(MAX_INFLATE_SIZE + 2)
+
+    const over = brotliCompressSync(new Uint8Array(MAX_INFLATE_SIZE + 1))
+    await expect(decompressPayload(asCompressed(over))).rejects.toThrow(/exceeds max/)
+  })
+
+  it('rejects a truncated stream', async () => {
+    const body = brotliCompressSync(new Uint8Array(500).fill(7))
+    await expect(decompressPayload(asCompressed(body.subarray(0, -1)))).rejects.toThrow()
+  })
+
+  it('limits the size after compression, not before', async () => {
+    const compressible = new Uint8Array([...header, ...new Uint8Array(5000).fill(65)])
+    const packed = await compressPayload(compressible)
+    expect(packed.length).toBeLessThan(100)
+    expect(await decompressPayload(packed)).toEqual(compressible)
+
+    const noise = crypto.getRandomValues(new Uint8Array(1600))
+    await expect(compressPayload(new Uint8Array([...header, ...noise]))).rejects.toThrow(
+      `exceeds max ${MAX_PAYLOAD_SIZE}`
+    )
   })
 })

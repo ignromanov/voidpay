@@ -215,6 +215,8 @@ writeQuantity(0.25)  → [scale=2] [value=25]   = 2 bytes
 writeQuantity(100)   → [scale=0] [value=100]  = 2 bytes
 ```
 
+`value` may exceed uint32 (99999.12345 does) and is limited to 2^53 − 1.
+
 Replaces float32 (4 bytes) — saves 2 bytes per item for common quantities.
 
 ### 5.2 Mantissa + Trailing Zeros Encoding
@@ -376,8 +378,11 @@ Since Type 33 is odd, decoders that don't support signatures skip it silently.
 |-------|-------|--------|
 | Max TLV count | 64 | Reject |
 | Max single value | 4,096 bytes | Reject |
-| Max total payload | 1,481 bytes (pre-Base64url) | Reject at encode |
-| Max inflated size | 16,384 bytes | Reject (decompression bomb) |
+| Max total payload | 1,481 bytes (after compression, pre-Base64url) | Reject at encode |
+| Max inflated size | 16,384 bytes | Reject; streaming decompression stops at the limit |
+| Base64url input | the length of 16,384 bytes | Reject before decoding |
+| Fixed-size fields, `items`, varint fields | exact length | Reject trailing bytes |
+| Text | valid UTF-8 | Reject |
 | Min salt length | 16 bytes | Reject |
 
 ### 7.7 URL Budget
@@ -413,7 +418,7 @@ Little-endian byte order within the varint.
 | 128 | 2 | `0x80 0x01` |
 | 16384 | 3 | `0x80 0x80 0x01` |
 
-**BigInt varint**: Same encoding, supports arbitrary precision for atomic unit amounts (e.g., 10^18 wei). Max 16 continuation bytes (112 bits).
+**BigInt varint**: Same encoding, supports arbitrary precision for atomic unit amounts (e.g., 10^18 wei). Max 37 bytes, value up to 2^256 − 1. A uint32 varint takes at most 5 bytes, and the fifth is at most `0x0F`.
 
 ---
 
@@ -562,6 +567,7 @@ https://voidpay.xyz/pay#VgEMAAE...  (Base64url of binary)
 | 2026-03-19 | v1.1 — Full rewrite: Base62→Base64url, DEFLATE→Brotli, 4B→3B header (removed flags), 2B BE→varint TLV lengths, float32→scale quantity, BigInt varint→mantissa+zeros amounts, chain dictionary, app-level text dictionary, delta dueAt, subtotal (no magicDust in TLV), EIP-712 signatures (Type 33), `0x0A`→`0x0B` dict code fix |
 | 2026-03-19 | v1.2 — Compression optimization: Type 253 grouped compression → whole-payload Brotli (VERSION high bit 0x80 signals compression, no threshold), app-dict applied to item descriptions, updated dictionary (removed `0x`/`.eth`, added `INV-`/`development`/`consulting`/`@hotmail.com`) |
 | 2026-03-20 | v1.3 — Security hardening: salt restored to 16 bytes (128-bit, NIST SP 800-132), domain separator restored to full 32-byte keccak256 (no truncation), TOTAL stores final payment amount (includes magicDust if applied at creation), MAGIC byte validated before decompression, Base64url pad=1 rejection, mantissa zeros capped at 30, reverseDict output length capped at 4096, EIP-712 domain includes chainId, viem hex utilities |
+| 2026-12-30 | v1.4 — Limits only, the bytes of a valid v1 link do not change: streaming decompression with a hard stop, base64url input limit, uint32 and uint256 range checks, exact field lengths, strict UTF-8, payload limit applied after compression, mantissa zeros capped at 77. `scaled_value` of a quantity may exceed uint32 (up to 2^53 − 1); earlier encoders wrapped such values |
 
 ---
 

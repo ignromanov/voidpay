@@ -1,5 +1,14 @@
 import { describe, it, expect } from 'vitest'
-import { writeVarInt, readVarInt, writeBigIntVarInt, readBigIntVarInt, writeMantissa, readMantissa, writeQuantity, readQuantity } from '../varint'
+import {
+  writeVarInt,
+  readVarInt,
+  writeBigIntVarInt,
+  readBigIntVarInt,
+  writeMantissa,
+  readMantissa,
+  writeQuantity,
+  readQuantity,
+} from '../varint'
 
 describe('writeVarInt / readVarInt', () => {
   it.each([
@@ -58,15 +67,15 @@ describe('writeMantissa / readMantissa', () => {
     expect(result.bytesRead).toBe(buf.length)
   })
 
-  it('readMantissa rejects zeros byte > 30 (decompression bomb guard)', () => {
-    // Craft a byte array: mantissa=1 (single byte 0x01), zeros=31 (0x1f)
-    const buf = new Uint8Array([0x01, 31])
-    expect(() => readMantissa(buf, 0)).toThrow(/exceeds maximum 30/)
+  it('readMantissa rejects zeros byte > 77', () => {
+    // Craft a byte array: mantissa=1 (single byte 0x01), zeros=78
+    const buf = new Uint8Array([0x01, 78])
+    expect(() => readMantissa(buf, 0)).toThrow(/exceeds maximum 77/)
   })
 
   it('readMantissa rejects zeros byte = 255 (max uint8)', () => {
     const buf = new Uint8Array([0x01, 255])
-    expect(() => readMantissa(buf, 0)).toThrow(/exceeds maximum 30/)
+    expect(() => readMantissa(buf, 0)).toThrow(/exceeds maximum 77/)
   })
 
   it('readMantissa accepts zeros byte = 30 (boundary — valid)', () => {
@@ -164,5 +173,49 @@ describe('TLV varint/mantissa/quantity EOF and bounds guards', () => {
   it('readQuantity throws on EOF or scale > 9', () => {
     expect(() => readQuantity(new Uint8Array([]), 0)).toThrow()
     expect(() => readQuantity(new Uint8Array([10, 1]), 0)).toThrow()
+  })
+})
+
+describe('range checks', () => {
+  const U256_MAX = 2n ** 256n - 1n
+
+  it.each([-1, 2 ** 32, 1.5, NaN, Infinity])('writeVarInt rejects %s', (value) => {
+    expect(() => writeVarInt([], value)).toThrow(/uint32/)
+  })
+
+  it('writeVarInt and readVarInt carry the uint32 maximum', () => {
+    const buf: number[] = []
+    writeVarInt(buf, 0xffffffff)
+    expect(buf).toEqual([0xff, 0xff, 0xff, 0xff, 0x0f])
+    expect(readVarInt(new Uint8Array(buf), 0).value).toBe(0xffffffff)
+  })
+
+  it.each([0x10, 0x20, 0x40, 0x70])('readVarInt rejects a fifth byte of %s', (fifth) => {
+    expect(() => readVarInt(new Uint8Array([0x80, 0x80, 0x80, 0x80, fifth]), 0)).toThrow(/overflow/)
+  })
+
+  it('BigInt varint and mantissa carry the uint256 maximum and nothing above', () => {
+    const buf: number[] = []
+    writeBigIntVarInt(buf, U256_MAX)
+    expect(buf).toHaveLength(37)
+    expect(readBigIntVarInt(new Uint8Array(buf), 0)).toEqual({ value: U256_MAX, bytesRead: 37 })
+
+    const over: number[] = []
+    writeBigIntVarInt(over, U256_MAX + 1n)
+    expect(() => readBigIntVarInt(new Uint8Array(over), 0)).toThrow(/uint256/)
+    expect(() => writeMantissa([], U256_MAX + 1n)).toThrow(/uint256/)
+    // 9 * 10^77 passes the zeros limit but not uint256
+    expect(() => readMantissa(new Uint8Array([9, 77]), 0)).toThrow(/uint256/)
+  })
+
+  it.each([99999.12345, 42949672.96, 4294967296])('quantity %s survives a roundtrip', (qty) => {
+    const buf: number[] = []
+    writeQuantity(buf, qty)
+    expect(readQuantity(new Uint8Array(buf), 0)).toEqual({ value: qty, bytesRead: buf.length })
+  })
+
+  it('writeQuantity rejects what a double cannot hold exactly', () => {
+    expect(() => writeQuantity([], 2 ** 53)).toThrow(/exactly/)
+    expect(() => writeQuantity([], -1)).toThrow(/exactly/)
   })
 })

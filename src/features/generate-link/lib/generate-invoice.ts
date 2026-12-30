@@ -184,6 +184,11 @@ export async function generateAndTrackInvoice(
       const size = sizeMatch?.[1] ? parseInt(sizeMatch[1], 10) : 0
       throw new UrlSizeError(size)
     }
+    // The encoder stops at its own limit first: that many bytes take 4/3 as many characters
+    const payloadSize = error instanceof Error && error.message.match(/^Payload size (\d+)/)?.[1]
+    if (payloadSize) {
+      throw new UrlSizeError(Math.ceil((Number(payloadSize) * 4) / 3))
+    }
     throw error
   }
 

@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { encodeBase64url, decodeBase64url } from '../base64url'
 
 describe('base64url', () => {
@@ -66,5 +66,13 @@ describe('base64url', () => {
       const original = new Uint8Array(16)
       expect(decodeBase64url(encodeBase64url(original))).toEqual(original)
     })
+  })
+
+  it('rejects oversized input before decoding it', () => {
+    const spy = vi.spyOn(globalThis, 'atob')
+    expect(() => decodeBase64url('A'.repeat(21_846 + 1))).toThrow(/exceeds max 16384 bytes/)
+    expect(spy).not.toHaveBeenCalled()
+    spy.mockRestore()
+    expect(decodeBase64url('A'.repeat(21_846))).toHaveLength(16_384)
   })
 })

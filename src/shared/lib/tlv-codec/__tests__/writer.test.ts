@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { writeTlv } from '../writer'
-import { MAGIC, VERSION, MAX_TLV_COUNT, MAX_VALUE_SIZE, MAX_PAYLOAD_SIZE } from '../types'
+import { MAGIC, VERSION, MAX_TLV_COUNT, MAX_VALUE_SIZE, MAX_INFLATE_SIZE } from '../types'
 
 describe('writeTlv', () => {
   it('writes empty record list — header only (3 bytes)', () => {
@@ -92,14 +92,11 @@ describe('writeTlv', () => {
     )
   })
 
-  it('rejects if total payload exceeds MAX_PAYLOAD_SIZE (1481)', () => {
-    // Each record: 1 (type) + 1 (varint for 100) + 100 (value) = 102 bytes
-    // 15 records = 1530 data bytes + 3 header = 1533 > 1481
-    const records = Array.from({ length: 15 }, (_, i) => ({
-      type: i,
-      value: new Uint8Array(100).fill(0xab),
-    }))
-    expect(() => writeTlv(records)).toThrow(`exceeds max ${MAX_PAYLOAD_SIZE}`)
+  it('limits the raw payload to what the decoder agrees to inflate', () => {
+    const records = (count: number) =>
+      Array.from({ length: count }, (_, i) => ({ type: i, value: new Uint8Array(4000) }))
+    expect(() => writeTlv(records(4))).not.toThrow()
+    expect(() => writeTlv(records(5))).toThrow(`exceeds max ${MAX_INFLATE_SIZE}`)
   })
 
   it('returns a Uint8Array', () => {

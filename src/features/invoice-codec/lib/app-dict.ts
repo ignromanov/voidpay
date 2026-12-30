@@ -17,6 +17,8 @@
  * Added: 'INV-' (ROI 2.4), 'development' (ROI 2.0), '@hotmail.com' (ROI 1.1), 'consulting' (ROI 0.5)
  */
 
+import { decodeUtf8 } from './utf8'
+
 // Sorted by length descending (longest match first)
 const DICT_ENTRIES: [string, number][] = [
   ['@outlook.com', 0x02],
@@ -54,7 +56,7 @@ export function applyDict(input: Uint8Array): Uint8Array {
 
 /** Reverse substitution after decompression */
 export function reverseDict(input: Uint8Array): Uint8Array {
-  let text = new TextDecoder().decode(input)
+  let text = decodeUtf8(input)
   for (const [pattern, code] of [...DICT_ENTRIES].reverse()) {
     text = text.replaceAll(String.fromCharCode(code), pattern)
   }

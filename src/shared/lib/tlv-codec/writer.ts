@@ -1,5 +1,5 @@
 import type { TlvRecord } from './types'
-import { MAGIC, VERSION, MAX_TLV_COUNT, MAX_VALUE_SIZE, MAX_PAYLOAD_SIZE } from './types'
+import { MAGIC, VERSION, MAX_TLV_COUNT, MAX_VALUE_SIZE, MAX_INFLATE_SIZE } from './types'
 import { writeVarInt } from './varint'
 
 /**
@@ -35,8 +35,9 @@ export function writeTlv(records: TlvRecord[]): Uint8Array {
     }
   }
 
-  if (bytes.length > MAX_PAYLOAD_SIZE) {
-    throw new Error(`Payload size ${bytes.length} exceeds max ${MAX_PAYLOAD_SIZE}`)
+  // The size of a link is limited after compression (compressPayload)
+  if (bytes.length > MAX_INFLATE_SIZE) {
+    throw new Error(`Payload size ${bytes.length} exceeds max ${MAX_INFLATE_SIZE}`)
   }
 
   return new Uint8Array(bytes)
