@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { FAQ_ITEMS } from '../../constants/faq'
 import { FaqSection } from '../FaqSection'
 
 describe('FaqSection', () => {
@@ -124,10 +125,21 @@ describe('FaqSection', () => {
       }
 
       await waitFor(() => {
-        expect(
-          screen.getByText(/Because we're a tool, not speculation/)
-        ).toBeInTheDocument()
+        const answer = screen.getByText(/Because we're a tool, not speculation/)
+        expect(answer.closest('[inert]')).toBeNull()
       })
+    })
+
+    it('keeps closed answers in the DOM but out of reach', () => {
+      render(<FaqSection />)
+
+      for (const { question, answer } of FAQ_ITEMS) {
+        expect(screen.getByText(question)).toBeInTheDocument()
+        expect(screen.getByText(answer)).toBeInTheDocument()
+      }
+
+      const closed = screen.getByText(/Because we're a tool, not speculation/)
+      expect(closed.closest('[inert]')).not.toBeNull()
     })
   })
 

@@ -1,41 +1,35 @@
-/**
- * LandingContent Tests
- *
- * LandingContent uses dynamic imports and complex state management.
- * Testing verifies the module exports correctly.
- */
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { renderToString } from 'react-dom/server'
+import { describe, expect, it } from 'vitest'
 
-// Mock complex dependencies
-vi.mock('@/entities/creator', () => ({
-  useCreatorStore: vi.fn(() => vi.fn()),
-}))
+import { FAQ_ITEMS } from '../../constants/faq'
+import { LandingContent } from '../LandingContent'
 
-vi.mock('@/widgets/landing/hero-section/HeroSection', () => ({
-  HeroSection: () => null,
-}))
+function serverText(): string {
+  const doc = new DOMParser().parseFromString(renderToString(<LandingContent />), 'text/html')
+  return doc.body.textContent ?? ''
+}
 
-vi.mock('@/widgets/landing/social-proof', () => ({
-  SocialProofStrip: () => null,
-}))
-
-describe('LandingContent', () => {
-  beforeEach(() => {
-    vi.stubGlobal('requestIdleCallback', (cb: IdleRequestCallback) => {
-      return setTimeout(() => cb({} as IdleDeadline), 0)
-    })
-    vi.stubGlobal('cancelIdleCallback', (id: number) => clearTimeout(id))
-
-    Object.defineProperty(navigator, 'connection', {
-      value: { saveData: false },
-      writable: true,
-      configurable: true,
-    })
+describe('LandingContent server HTML', () => {
+  it.each([
+    'Create Crypto Invoices in 3 Steps',
+    'Crypto Invoice Tools Compared',
+    'See Real Invoices',
+    'Frequently Asked Questions',
+  ])('contains the "%s" section', (heading) => {
+    expect(serverText()).toContain(heading)
   })
 
-  it('exports LandingContent component', async () => {
-    const mod = await import('../LandingContent')
-    expect(mod.LandingContent).toBeDefined()
-    expect(typeof mod.LandingContent).toBe('function')
+  it('contains a heading for every section after the hero', () => {
+    const doc = new DOMParser().parseFromString(renderToString(<LandingContent />), 'text/html')
+    expect(doc.querySelectorAll('h2').length).toBeGreaterThanOrEqual(8)
+  })
+
+  it('contains every question and answer of the FAQ schema', () => {
+    const text = serverText()
+    expect(FAQ_ITEMS).toHaveLength(12)
+    for (const { question, answer } of FAQ_ITEMS) {
+      expect(text).toContain(question)
+      expect(text).toContain(answer)
+    }
   })
 })

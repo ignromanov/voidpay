@@ -1,19 +1,19 @@
 /**
  * FaqSection - Accordion FAQ with JSON-LD structured data
  * Feature: 012-landing-page
- * SEO: FAQPage schema for rich snippets
+ *
+ * Every answer stays in the DOM, closed ones collapsed and inert, so the page
+ * HTML holds the same text as the FAQPage JSON-LD.
  */
 
 'use client'
 
 import { useState, useCallback, memo } from 'react'
 import { ChevronDownIcon } from '@/shared/ui/icons'
-import { useReducedMotion } from '@/shared/ui'
 
 import { track, AnalyticsEvent } from '@/features/analytics'
 import { cn } from '@/shared/lib/utils'
 import { Heading, Text } from '@/shared/ui/typography'
-import { AnimatePresence, motion } from '@/shared/ui/motion'
 
 import { FAQ_ITEMS } from '../constants/faq'
 import type { FaqItem } from '@/shared/lib/faq-types'
@@ -24,8 +24,7 @@ const FaqItem = memo(function FaqItem({
   isOpen,
   onToggle,
   index,
-  reducedMotion,
-}: FaqItem & { isOpen: boolean; onToggle: (index: number) => void; index: number; reducedMotion: boolean }) {
+}: FaqItem & { isOpen: boolean; onToggle: (index: number) => void; index: number }) {
   return (
     <div className="border-b border-zinc-800 last:border-b-0">
       <button
@@ -46,29 +45,26 @@ const FaqItem = memo(function FaqItem({
           aria-hidden="true"
         />
       </button>
-      <AnimatePresence initial={false}>
-        {isOpen && (
-          <motion.div
-            id={`faq-answer-${index}`}
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: 'auto', opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: reducedMotion ? 0 : 0.2, ease: 'easeInOut' }}
-            className="overflow-hidden"
-          >
-            <Text variant="body" className="pb-6 text-zinc-400">
-              {answer}
-            </Text>
-          </motion.div>
+      <div
+        id={`faq-answer-${index}`}
+        inert={!isOpen || undefined}
+        className={cn(
+          'grid transition-[grid-template-rows,opacity,visibility] duration-200 ease-in-out motion-reduce:transition-none',
+          isOpen ? 'grid-rows-[1fr] opacity-100' : 'invisible grid-rows-[0fr] opacity-0'
         )}
-      </AnimatePresence>
+      >
+        <div className="overflow-hidden">
+          <Text variant="body" className="pb-6 text-zinc-400">
+            {answer}
+          </Text>
+        </div>
+      </div>
     </div>
   )
 })
 
 export function FaqSection() {
   const [openIndex, setOpenIndex] = useState<number | null>(0)
-  const reducedMotion = useReducedMotion()
 
   const handleToggle = useCallback((index: number) => {
     setOpenIndex((prev) => (prev === index ? null : index))
@@ -101,7 +97,6 @@ export function FaqSection() {
               answer={item.answer}
               isOpen={openIndex === index}
               onToggle={handleToggle}
-              reducedMotion={reducedMotion ?? false}
             />
           ))}
         </div>
