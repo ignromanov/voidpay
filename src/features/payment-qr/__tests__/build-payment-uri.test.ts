@@ -119,6 +119,27 @@ describe('buildPaymentUri', () => {
       ).toThrow(/Invalid amount/)
     })
 
+    it.each(['-1', '0', '00', '007', '0x10', ' 5', '5 ', '5\n', '1e18', '+5'])(
+      'throws on amount %j, which is not a plain positive integer',
+      (amount) => {
+        expect(() => buildPaymentUri({ recipientAddress: recipient, chainId: 1, amount })).toThrow(/Invalid amount/)
+      }
+    )
+
+    it.each(['recipientAddress', 'tokenAddress'])('throws when %s smuggles URI syntax', (field) => {
+      const smuggled = `0x${'a'.repeat(32)}?value=1`
+      expect(smuggled).toHaveLength(42)
+      expect(() =>
+        buildPaymentUri({ recipientAddress: recipient, chainId: 1, amount: '100', [field]: smuggled })
+      ).toThrow(new RegExp(`Invalid ${field}`))
+    })
+
+    it('does not repeat the rejected values in the error', () => {
+      expect(() => buildPaymentUri({ recipientAddress: '0xsecret', chainId: 1, amount: '100' })).toThrow(
+        /^(?!.*0xsecret)/
+      )
+    })
+
     it('throws on decimal amount', () => {
       expect(() =>
         buildPaymentUri({ recipientAddress: recipient, chainId: 1, amount: '12.5' })

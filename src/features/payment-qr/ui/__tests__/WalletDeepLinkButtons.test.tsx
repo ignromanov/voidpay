@@ -50,6 +50,15 @@ describe('WalletDeepLinkButtons', () => {
     })
   })
 
+  it.each([
+    ['recipient', { recipientAddress: `0x${'a'.repeat(32)}?value=1` }],
+    ['amount', { amount: '-1', displayedExactTotal: '-1' }],
+    ['token', { tokenAddress: '0xnope' }],
+  ])('offers no link instead of crashing on a malformed %s', (_label, overrides) => {
+    render(<WalletDeepLinkButtons {...nativeProps} {...overrides} />)
+    expect(screen.queryByRole('link')).not.toBeInTheDocument()
+  })
+
   it('shows the do-not-change-amount caveat', () => {
     render(<WalletDeepLinkButtons {...nativeProps} />)
     expect(screen.getByText(/do not change the amount/i)).toBeInTheDocument()

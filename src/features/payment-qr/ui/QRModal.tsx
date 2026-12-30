@@ -11,7 +11,7 @@ import { TokenIcon } from '@/shared/ui/token-icon'
 import { CopyButton } from '@/shared/ui/copy-button'
 import { MagicDustBadge } from '@/shared/ui/magic-dust-badge'
 import { getNetworkName } from '@/entities/network'
-import { buildPaymentUri } from '../lib/build-payment-uri'
+import { tryBuildPaymentUri } from '../lib/build-payment-uri'
 import { PaymentQR } from './PaymentQR'
 import type { Invoice } from '@/shared/lib/invoice-types'
 
@@ -42,7 +42,7 @@ export function QRModal({
   // Build EIP-681 payment URI for "Copy Payment URI" display
   const paymentUri = useMemo(
     () =>
-      buildPaymentUri({
+      tryBuildPaymentUri({
         recipientAddress,
         chainId: invoice.networkId,
         amount: exactTotal,
@@ -117,28 +117,37 @@ export function QRModal({
             />
           </div>
 
-          {/* Copy Payment URI */}
-          <div className="flex w-full items-center gap-2 rounded-lg border border-zinc-800 bg-zinc-900/50 px-3 py-2">
-            <div className="min-w-0 flex-1">
-              <span className="block text-[10px] font-medium uppercase text-zinc-500">
-                Payment URI
-              </span>
-              <span className="block truncate font-mono text-[11px] text-zinc-300">
-                {paymentUri}
-              </span>
-            </div>
-            <CopyButton
-              value={paymentUri}
-              size="sm"
-              className="flex-shrink-0"
-              aria-label="Copy payment URI"
-            />
-          </div>
+          {paymentUri ? (
+            <>
+              {/* Copy Payment URI */}
+              <div className="flex w-full items-center gap-2 rounded-lg border border-zinc-800 bg-zinc-900/50 px-3 py-2">
+                <div className="min-w-0 flex-1">
+                  <span className="block text-[10px] font-medium uppercase text-zinc-500">
+                    Payment URI
+                  </span>
+                  <span className="block truncate font-mono text-[11px] text-zinc-300">
+                    {paymentUri}
+                  </span>
+                </div>
+                <CopyButton
+                  value={paymentUri}
+                  size="sm"
+                  className="flex-shrink-0"
+                  aria-label="Copy payment URI"
+                />
+              </div>
 
-          {/* Helper text */}
-          <p className="text-center text-xs text-zinc-500">
-            Scan with your mobile wallet to initiate the payment transaction
-          </p>
+              {/* Helper text */}
+              <p className="text-center text-xs text-zinc-500">
+                Scan with your mobile wallet to initiate the payment transaction
+              </p>
+            </>
+          ) : (
+            <p role="alert" className="text-center text-xs text-amber-300">
+              This invoice has an invalid address or amount, so there is no code to scan. Ask the
+              sender for a new link.
+            </p>
+          )}
         </div>
       </DialogContent>
     </Dialog>
