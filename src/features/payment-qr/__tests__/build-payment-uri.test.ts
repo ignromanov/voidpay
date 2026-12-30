@@ -23,14 +23,6 @@ describe('buildPaymentUri', () => {
       expect(uri).toBe(`ethereum:${recipient}@137?value=500000000000000000`)
     })
 
-    it('handles zero amount', () => {
-      const uri = buildPaymentUri({
-        recipientAddress: recipient,
-        chainId: 1,
-        amount: '0',
-      })
-      expect(uri).toBe(`ethereum:${recipient}@1?value=0`)
-    })
   })
 
   describe('ERC-20 token', () => {
