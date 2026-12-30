@@ -30,7 +30,7 @@ describe('generateMetadata', () => {
       })
 
       expect(metadata.title).toBe('Pay Invoice | VoidPay')
-      expect(metadata.description).toContain('100.00 USDC on ARB')
+      expect(metadata.description).toContain('100.00 USDC on Arbitrum')
       expect(metadata.description).toContain('from Acme Corp')
       expect(metadata.description).toContain('Powered by VoidPay')
     })

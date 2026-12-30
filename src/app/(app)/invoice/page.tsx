@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { getNetworkNameByCode } from '@/entities/network'
 import { decodeOGPreview } from '@/features/invoice-codec'
 import { InvoiceWorkspace } from './InvoiceWorkspace'
 
@@ -28,7 +29,7 @@ export async function generateMetadata({
     const preview = decodeOGPreview(og)
     if (!preview) return DEFAULT_METADATA
 
-    const networkDisplayName = preview.network.toUpperCase()
+    const networkDisplayName = getNetworkNameByCode(preview.network)
     const previewTitle = `Invoice ${preview.id} | VoidPay`
     const description = `${preview.amount} ${preview.currency} on ${networkDisplayName}${preview.from ? ` from ${preview.from}` : ''}`
 
