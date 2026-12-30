@@ -1,4 +1,4 @@
-import { formatAmount, calculateTotalsBigInt } from '@/shared/lib/amount-utils'
+import { formatAmount, calculateTotalsBigInt, usesLegacyAmounts } from '@/shared/lib/amount-utils'
 
 import type { PartialInvoice } from '@/shared/lib/invoice-types'
 
@@ -8,6 +8,8 @@ export interface FormattedTotals {
   discountAmount: string
   total: string
   magicDust: string | null
+  /** The issued total comes from the pre-#441 formula, so the breakdown uses it too */
+  legacyAmounts: boolean
 }
 
 /** Total minus magic dust — the amount users see (not the exact payment amount) */
@@ -22,7 +24,9 @@ export function getDisplayTotal(total: string, magicDust?: string): string {
 export function computeTotals(data: PartialInvoice, decimals: number): FormattedTotals {
   const items = (data.items ?? []) as Array<{ quantity?: number; rate?: string }>
   const mappedItems = items.map((item) => ({ quantity: item.quantity ?? 0, rate: item.rate ?? '0' }))
-  const result = calculateTotalsBigInt(mappedItems, { tax: data.tax, discount: data.discount, decimals })
+  const options = { tax: data.tax, discount: data.discount, decimals }
+  const legacyAmounts = usesLegacyAmounts(mappedItems, options, data)
+  const result = calculateTotalsBigInt(mappedItems, { ...options, legacy: legacyAmounts })
 
   const displayTotal = data.total
     ? getDisplayTotal(data.total, data.magicDust)
@@ -34,5 +38,6 @@ export function computeTotals(data: PartialInvoice, decimals: number): Formatted
     discountAmount: formatAmount(result.discountAmount, decimals),
     total: formatAmount(displayTotal, decimals),
     magicDust: data.magicDust ? formatAmount(data.magicDust, decimals, { displayDecimals: 6 }) : null,
+    legacyAmounts,
   }
 }

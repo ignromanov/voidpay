@@ -251,4 +251,35 @@ describe('validateInvoiceForGeneration', () => {
       expect(result.errors.length).toBeGreaterThanOrEqual(5)
     })
   })
+
+  // Each of these used to produce a link that failed to decode, or decoded to another amount (#441)
+  describe('values a link cannot carry', () => {
+    const errorsFor = (draft: Partial<PartialInvoice>, item: Partial<LineItem> = {}) =>
+      validateInvoiceForGeneration({ ...createValidDraft(), ...draft }, [
+        { ...createValidLineItems()[0]!, ...item },
+      ]).errors.map((e) => e.field)
+
+    it.each<[string, Partial<PartialInvoice>]>([
+      ['decimals', { decimals: 24 }],
+      ['currency', { currency: 'VERYLONGSYM' }],
+      ['tax', { tax: '10abc' }],
+      ['tax', { tax: '8,5' }],
+      ['discount', { discount: '101' }],
+      ['dueAt', { issuedAt: 1_767_139_200, dueAt: 1_764_547_200 }],
+    ])('rejects %s: %o', (field, draft) => {
+      expect(errorsFor(draft)).toEqual([field])
+    })
+
+    it.each([0, -1, NaN, 4.333333333, 99_999.123456])('rejects quantity %d', (quantity) => {
+      expect(errorsFor({}, { quantity })).toEqual(['items[0].quantity'])
+    })
+
+    it.each([0.5, 1.1, 0.14, 1234.56, 99_999])('accepts quantity %d', (quantity) => {
+      expect(errorsFor({}, { quantity })).toEqual([])
+    })
+
+    it('accepts a zero-decimal token and a tax with four decimals', () => {
+      expect(errorsFor({ decimals: 0, tax: '8.8750' })).toEqual([])
+    })
+  })
 })

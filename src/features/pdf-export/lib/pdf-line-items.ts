@@ -1,16 +1,13 @@
 import type { Content } from 'pdfmake/interfaces'
-import { formatAmount } from '@/shared/lib/amount-utils'
+import { calculateLineTotalBigInt, formatAmount } from '@/shared/lib/amount-utils'
 
 import type { PartialInvoice } from '@/shared/lib/invoice-types'
 
 import { COLORS } from './pdf-theme'
 
-/** Display-only line total — float→BigInt may lose sub-wei precision. Exact totals use calculateTotalsBigInt. */
-function computeLineTotal(qty: number, rate: string, decimals: number): string {
+function computeLineTotal(quantity: number, rate: string, decimals: number, legacy: boolean): string {
   try {
-    const scale = 10n ** BigInt(decimals)
-    const qtyScaled = BigInt(Math.round(qty * Number(scale)))
-    return ((qtyScaled * BigInt(rate || '0')) / scale).toString()
+    return calculateLineTotalBigInt({ quantity, rate }, { decimals, legacy }).toString()
   } catch {
     return '0'
   }
@@ -19,7 +16,8 @@ function computeLineTotal(qty: number, rate: string, decimals: number): string {
 /** Line items table matching LineItemsTable.tsx */
 export function buildLineItems(
   items: PartialInvoice['items'],
-  decimals: number
+  decimals: number,
+  legacyAmounts = false
 ): Content {
   const safeItems = (items ?? []) as Array<{ description?: string; quantity?: number; rate?: string }>
 
@@ -34,7 +32,7 @@ export function buildLineItems(
   const dataRows: Content[][] = safeItems.map((item, i) => {
     const qty = item.quantity ?? 0
     const rate = item.rate ?? '0'
-    const lineTotal = computeLineTotal(qty, rate, decimals)
+    const lineTotal = computeLineTotal(qty, rate, decimals, legacyAmounts)
     const formattedQty = qty.toLocaleString('en-US', { maximumFractionDigits: 6, useGrouping: true })
     return [
       { text: `${i + 1}`, alignment: 'center' as const, color: COLORS.zinc600 },

@@ -65,7 +65,7 @@ export function PaymentSection({ form }: PaymentSectionProps) {
         ? {
             symbol: currency,
             address: (tokenAddress || null) as `0x${string}` | null,
-            decimals: decimals || 18,
+            decimals: decimals ?? 18,
             name: currency,
             iconColor: 'bg-violet-500' as const,
           }
@@ -76,7 +76,7 @@ export function PaymentSection({ form }: PaymentSectionProps) {
   // Token change handler — also re-converts line item rates if decimals differ
   const handleTokenChange = useCallback(
     (token: TokenInfo) => {
-      const oldDecimals = decimals || 18
+      const oldDecimals = decimals ?? 18
       reconvertLineItemRates(oldDecimals, token.decimals)
 
       // Sync token fields to store immediately (bypasses form 300ms debounce)
