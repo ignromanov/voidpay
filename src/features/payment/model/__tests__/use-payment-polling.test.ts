@@ -194,7 +194,8 @@ describe('usePaymentPolling', () => {
     const { result } = renderHook(() => usePaymentPolling(BASE_PARAMS))
     await waitFor(() => expect(result.current.isLoading).toBe(false))
 
-    vi.setSystemTime(Date.now() + 5 * 86_400_000)
+    // Half a day off the boundary: at exactly 5 days one elapsed second rounds up to 7
+    vi.setSystemTime(Date.now() + 4.5 * 86_400_000)
     act(() => {
       result.current.startManualCheck()
     })
