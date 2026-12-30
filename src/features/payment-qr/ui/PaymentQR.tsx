@@ -4,7 +4,7 @@ import { useMemo } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
 import { QrCodeIcon } from '@/shared/ui/icons'
 import { cn } from '@/shared/lib/utils'
-import { buildPaymentUri } from '../lib/build-payment-uri'
+import { tryBuildPaymentUri } from '../lib/build-payment-uri'
 
 /**
  * VoidPay black hole logo — light variant (white outer circle for black-on-white QR)
@@ -53,12 +53,8 @@ export function PaymentQR({
   className,
 }: PaymentQRProps) {
   const paymentUri = useMemo(() => {
-    if (!recipientAddress || !chainId || !amount) return undefined
-    try {
-      return buildPaymentUri({ recipientAddress, chainId, amount, tokenAddress })
-    } catch {
-      return undefined
-    }
+    if (!recipientAddress || !chainId || !amount) return null
+    return tryBuildPaymentUri({ recipientAddress, chainId, amount, tokenAddress })
   }, [recipientAddress, chainId, amount, tokenAddress])
 
   if (!paymentUri) {

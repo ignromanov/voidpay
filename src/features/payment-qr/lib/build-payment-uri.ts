@@ -21,11 +21,17 @@ interface PaymentUriParams {
   tokenAddress?: string | undefined
 }
 
+/**
+ * Strict formats: these values are pasted into a URI that a wallet acts on, so an address
+ * like `0x…?value=1` must not pass, nor an amount like `-1`, `0`, `0x10` or ` 5 ` that
+ * BigInt() would accept. Error messages leave the values out (privacy invariant).
+ */
+const HEX_ADDRESS = /^0x[0-9a-fA-F]{40}$/
+const POSITIVE_INTEGER = /^[1-9]\d*$/
+
 function assertAddress(value: string, label: string): void {
-  if (!value || !value.startsWith('0x') || value.length !== 42) {
-    throw new Error(
-      `[buildPaymentUri] Invalid ${label}: expected 0x-prefixed 42-char address, got "${value}"`
-    )
+  if (!HEX_ADDRESS.test(value)) {
+    throw new Error(`[buildPaymentUri] Invalid ${label}: expected 0x and 40 hex characters`)
   }
 }
 
@@ -43,17 +49,8 @@ export function buildPaymentUri({
     )
   }
 
-  if (!amount) {
-    throw new Error('[buildPaymentUri] Invalid amount: must be non-empty string')
-  }
-
-  // Validate amount is a valid BigInt string (no decimals, no letters)
-  try {
-    BigInt(amount)
-  } catch {
-    throw new Error(
-      `[buildPaymentUri] Invalid amount: expected BigInt-compatible string, got "${amount}"`
-    )
+  if (!POSITIVE_INTEGER.test(amount)) {
+    throw new Error('[buildPaymentUri] Invalid amount: expected a positive integer in atomic units')
   }
 
   if (tokenAddress) {
@@ -64,4 +61,13 @@ export function buildPaymentUri({
 
   // Native: ethereum:0xRecipient@chainId?value=amount
   return `ethereum:${recipientAddress}@${chainId}?value=${amount}`
+}
+
+/** For rendering: null instead of a throw when the invoice data cannot be put into a URI. */
+export function tryBuildPaymentUri(params: PaymentUriParams): string | null {
+  try {
+    return buildPaymentUri(params)
+  } catch {
+    return null
+  }
 }

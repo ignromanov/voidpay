@@ -68,6 +68,12 @@ describe('QRModal', () => {
     expect(qr).toHaveAttribute('data-token', '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48')
   })
 
+  it('explains instead of crashing when the invoice cannot be put into a payment URI', () => {
+    render(<QRModal {...defaultProps} exactTotal="-1" />)
+    expect(screen.getByRole('alert')).toHaveTextContent('invalid address or amount')
+    expect(screen.queryByLabelText('Copy payment URI')).not.toBeInTheDocument()
+  })
+
   it('uses dark variant with logo', () => {
     render(<QRModal {...defaultProps} />)
     const qr = screen.getByTestId('payment-qr')
