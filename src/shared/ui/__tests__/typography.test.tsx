@@ -96,7 +96,7 @@ describe('Text', () => {
       renderWithUser(<Text variant="small">Small text</Text>)
       const text = screen.getByText('Small text')
       expect(text).toHaveClass('text-sm')
-      expect(text).toHaveClass('text-zinc-500')
+      expect(text).toHaveClass('text-zinc-400')
     })
 
     it('renders tiny variant', () => {
@@ -108,7 +108,7 @@ describe('Text', () => {
     it('renders muted variant', () => {
       renderWithUser(<Text variant="muted">Muted text</Text>)
       const text = screen.getByText('Muted text')
-      expect(text).toHaveClass('text-zinc-600')
+      expect(text).toHaveClass('text-zinc-400')
     })
 
     it('renders label variant', () => {

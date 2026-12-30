@@ -18,7 +18,7 @@ export const headingVariants = cva('text-zinc-100', {
       h1: 'text-3xl md:text-4xl font-black tracking-tighter',
       h2: 'text-2xl font-bold tracking-tight',
       h3: 'text-xl font-bold tracking-tight',
-      h4: 'text-sm font-bold uppercase tracking-widest text-zinc-500',
+      h4: 'text-sm font-bold uppercase tracking-widest text-zinc-400',
     },
   },
   defaultVariants: {
@@ -70,10 +70,10 @@ export const textVariants = cva('', {
     variant: {
       body: 'text-base text-zinc-400 leading-relaxed',
       large: 'text-lg md:text-xl text-zinc-400 leading-relaxed',
-      small: 'text-sm text-zinc-500',
-      tiny: 'text-xs text-zinc-500',
-      muted: 'text-zinc-600',
-      label: 'text-[10px] font-bold uppercase tracking-wider text-zinc-500',
+      small: 'text-sm text-zinc-400',
+      tiny: 'text-xs text-zinc-400',
+      muted: 'text-zinc-400',
+      label: 'text-[10px] font-bold uppercase tracking-wider text-zinc-400',
     },
   },
   defaultVariants: {
