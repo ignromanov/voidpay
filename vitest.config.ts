@@ -75,11 +75,6 @@ export default defineConfig({
         'src/app/layout.tsx',
         'src/app/error.tsx',
 
-        // === OG image generation (edge runtime, Vercel-specific) ===
-        'src/app/og-image-utils.tsx',
-        'src/app/opengraph-image.tsx',
-        'src/app/twitter-image.tsx',
-
         // === Remotion video compositions (visual output, tested via Studio review) ===
         // Scenes/components render Remotion primitives at frame-time; not unit-testable in vitest.
         // Excluding to surface true app-code coverage (~81%) instead of diluted 74% total.
@@ -93,6 +88,14 @@ export default defineConfig({
         // Hook using matchMedia (testing environment limitations)
         '**/hooks/use-reduced-motion.ts',
       ],
+      // Target: 80 for all four. Functions and branches are below it, so their floor is
+      // the level measured on develop on 2026-12-30 (79.34 and 73.62). Only raise them.
+      thresholds: {
+        lines: 80,
+        statements: 80,
+        functions: 79,
+        branches: 73,
+      },
     },
   },
 })
